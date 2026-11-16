@@ -32,6 +32,17 @@ This project provides adapters for the following widely used Ruby spreadsheet li
 3. **Native Bridge Conversion**:
    Supports seamless bidirectional conversions between adapter structures and native `xlsxrb` objects via `adapter_wb.to_xlsxrb` and `AdapterClass.from_xlsxrb(xlsxrb_wb)`.
 
+## Versioning Policy
+
+1. Until `xlsxrb` reaches `1.0`, `xlsxrb-adapters` matches the major and minor version of `xlsxrb`. Adapters for `xlsxrb` `0.2.x` are released as `0.2.x`. The first published release is `0.2.0` (`0.1.x` was not published).
+2. The gemspec constrains `xlsxrb` to the matching `0.y` series with `spec.add_dependency "xlsxrb", "~> 0.2.0"` (`>= 0.2.0`, `< 0.3`), rather than `"~> 0.2"`, which would allow up to `0.9`.
+3. Patch versions (`0.2.x`) are used for changes in `xlsxrb-adapters` itself and do not correspond 1:1 to `xlsxrb` patch numbers:
+   - Patch releases may include backward-compatible bug fixes and new adapter features.
+   - If an adapter release relies on a bug fix from a newer `xlsxrb` patch release, the lower bound of the dependency is raised in that adapter patch release (for example, `">= 0.2.1", "< 0.3"`).
+4. Breaking changes in `xlsxrb-adapters` itself are only introduced when the minor version increases alongside `xlsxrb`. Earlier patch releases emit deprecation warnings only.
+5. When `xlsxrb` releases a new `0.y` minor version, `xlsxrb-adapters` releases a corresponding `0.y.0` minor version with an updated dependency constraint, even if no adapter code changes are needed.
+6. When `xlsxrb` reaches `1.0.0`, `xlsxrb-adapters` will also release `1.0.0`. From `1.0.0` onward, `xlsxrb-adapters` will follow independent Semantic Versioning with `spec.add_dependency "xlsxrb", "~> 1.0"`.
+
 ## Supported Adapters
 
 ### RubyXL (`Xlsxrb::Adapters::RubyXL`)
