@@ -7,6 +7,9 @@ module Xlsxrb
       class EntityCoder
         # : (String? str) -> String
         def encode: (String? str) -> String
+
+        # : (String? str) -> String
+        def decode: (String? str) -> String
       end
 
       # @return [Boolean]
@@ -49,6 +52,9 @@ module Xlsxrb
       # @return [Object]
       # : () -> untyped
       def self.coder: () -> untyped
+
+      # : () -> untyped
+      def self.uri_parser: () -> untyped
 
       # Sanitizes strings by removing control characters
       # @param str [String]
@@ -125,6 +131,9 @@ module Xlsxrb
       # @return [String]
       # : (?String | Symbol s, ?bool all_caps) -> String
       def self.camel: (?String | Symbol s, ?bool all_caps) -> String
+
+      # : (untyped v) -> void
+      def self.validate_integerish: (untyped v) -> void
 
       # : (untyped v) -> void
       def self.validate_boolean: (untyped v) -> void
@@ -215,6 +224,9 @@ module Xlsxrb
 
       # : (untyped v) -> void
       def self.validate_angle: (untyped v) -> void
+
+      # : (untyped v) -> void
+      def self.validate_content_type: (untyped v) -> void
 
       # : (untyped v) -> void
       def self.validate_relationship_type: (untyped v) -> void
@@ -331,6 +343,9 @@ module Xlsxrb
           def string_attr_accessor: (*Symbol names) -> void
 
           # : (*Symbol names) -> void
+          def int_attr_accessor: (*Symbol names) -> void
+
+          # : (*Symbol names) -> void
           def unsigned_int_attr_accessor: (*Symbol names) -> void
 
           # : (*Symbol names) -> void
@@ -350,8 +365,9 @@ module Xlsxrb
         # @param name [Symbol, String]
         # @param types [Class, Array<Class>]
         # @param v [Object]
-        # : (Symbol | String name, Class | Array[Class] types, untyped v) -> void
-        def self.validate: (Symbol | String name, Class | Array[Class] types, untyped v) -> void
+        # @param other [Proc, false]
+        # : (Symbol | String name, Class | Array[Class] types, untyped v, ?(Proc | false) other) -> void
+        def self.validate: (Symbol | String name, Class | Array[Class] types, untyped v, ?Proc | false other) -> void
       end
 
       module RestrictionValidator
@@ -369,8 +385,9 @@ module Xlsxrb
         # @param min [Numeric]
         # @param max [Numeric]
         # @param v [Numeric]
-        # : (Symbol | String name, Numeric min, Numeric max, untyped v) -> void
-        def self.validate: (Symbol | String name, Numeric min, Numeric max, untyped v) -> void
+        # @param inclusive [Boolean]
+        # : (Symbol | String name, Numeric min, Numeric max, untyped v, ?bool inclusive) -> void
+        def self.validate: (Symbol | String name, Numeric min, Numeric max, untyped v, ?bool inclusive) -> void
       end
 
       module RegexValidator

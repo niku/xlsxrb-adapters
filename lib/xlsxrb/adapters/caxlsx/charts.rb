@@ -242,8 +242,8 @@ module Xlsxrb
         # @return [Boolean]
         attr_reader :gridlines
 
-        # @return [Integer, Boolean]
-        attr_accessor :delete
+        # @return [Boolean, Integer]
+        attr_reader :delete
 
         # @return [Title, nil]
         attr_reader :title
@@ -266,10 +266,6 @@ module Xlsxrb
           self.gridlines = true
           parse_options(options)
         end
-
-        # @param color_rgb [String]
-        # @return [String]
-        #: (String color_rgb) -> String
 
         # @param axis [Axis]
         # @return [void]
@@ -334,6 +330,10 @@ module Xlsxrb
         # @param v [Boolean, Integer]
         # @return [untyped]
         #: (bool | Integer v) -> untyped
+        def delete=(v)
+          Caxlsx.validate_boolean(v)
+          @delete = v
+        end
 
         # @param v [Symbol]
         # @return [Symbol]
@@ -394,7 +394,7 @@ module Xlsxrb
         LBL_OFFSET_REGEX = /0*(([0-9])|([1-9][0-9])|([1-9][0-9][0-9])|1000)/
 
         # @return [Integer, Boolean]
-        attr_accessor :auto
+        attr_reader :auto
 
         # @return [Symbol]
         attr_reader :lbl_algn
@@ -415,6 +415,8 @@ module Xlsxrb
         # @param options [Hash{Symbol => untyped}]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
+          @tick_lbl_skip = nil
+          @tick_mark_skip = nil
           self.auto = 1
           self.lbl_algn = :ctr
           self.lbl_offset = "100"
@@ -442,6 +444,10 @@ module Xlsxrb
         # @param v [Boolean, Integer]
         # @return [untyped]
         #: (bool | Integer v) -> untyped
+        def auto=(v)
+          Caxlsx.validate_boolean(v)
+          @auto = v
+        end
 
         # @param v [Symbol]
         # @return [Symbol]
@@ -511,12 +517,48 @@ module Xlsxrb
 
       # Series axis.
       class SerAxis < Axis
+        # @return [Integer, nil]
+        attr_reader :tick_lbl_skip
+        alias tickLblSkip tick_lbl_skip
+
+        # @return [Integer, nil]
+        attr_reader :tick_mark_skip
+        alias tickMarkSkip tick_mark_skip
+
+        # @param options [Hash{Symbol => untyped}]
+        #: (?Hash[Symbol, untyped] options) -> void
+        def initialize(options = {})
+          @tick_lbl_skip = nil
+          @tick_mark_skip = nil
+          super
+        end
+
+        # @param v [Integer, nil]
+        # @return [Integer, nil]
+        #: (Integer? v) -> Integer?
+        def tick_lbl_skip=(v)
+          Caxlsx.validate_unsigned_int(v) unless v.nil?
+          @tick_lbl_skip = v
+        end
+        alias tickLblSkip= tick_lbl_skip=
+
+        # @param v [Integer, nil]
+        # @return [Integer, nil]
+        #: (Integer? v) -> Integer?
+        def tick_mark_skip=(v)
+          Caxlsx.validate_unsigned_int(v) unless v.nil?
+          @tick_mark_skip = v
+        end
+        alias tickMarkSkip= tick_mark_skip=
+
         # @param str [String]
         # @return [String]
         #: (?String str) -> String
         def to_xml_string(str = +"")
           str << "<c:serAx>"
           super
+          str << '<c:tickLblSkip val="' << @tick_lbl_skip.to_s << '"/>' unless @tick_lbl_skip.nil?
+          str << '<c:tickMarkSkip val="' << @tick_mark_skip.to_s << '"/>' unless @tick_mark_skip.nil?
           str << "</c:serAx>"
         end
       end
@@ -526,6 +568,8 @@ module Xlsxrb
         # @param options [Hash{Symbol => untyped}]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
+          raise ArgumentError, "CatAxis must come first" if options.key?(:cat_axis) && options.keys.first != :cat_axis
+
           options.each do |name, axis_class|
             add_axis(name, axis_class)
           end
@@ -545,7 +589,8 @@ module Xlsxrb
         #: (?String str, ?Hash[Symbol, untyped] options) -> String
         def to_xml_string(str = +"", options = {})
           if options[:ids]
-            axes.each { |axis| str << '<c:axId val="' << axis[1].id.to_s << '"/>' }
+            sorted = axes.sort_by { |_name, axis| axis.is_a?(CatAxis) ? 0 : 1 }
+            sorted.each { |axis| str << '<c:axId val="' << axis[1].id.to_s << '"/>' }
           else
             axes.each { |axis| axis[1].to_xml_string(str) }
           end
@@ -752,9 +797,9 @@ module Xlsxrb
         # @param options [Hash{Symbol => untyped}]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
-          @data_type = NumData
-          @tag_name = :val
-          @ref_tag_name = :numRef
+          @data_type = default_data_type
+          @tag_name = default_tag_name
+          @ref_tag_name = default_ref_tag_name
           @f = nil
           @data = @data_type.new(options)
           @f = Caxlsx.cell_range(options[:data]) if options[:data] && options[:data].first.is_a?(Cell)
@@ -782,6 +827,23 @@ module Xlsxrb
           str << "</c:" << @ref_tag_name.to_s << ">" if @f
           str << "</c:" << tag_name.to_s << ">"
         end
+
+        private
+
+        #: () -> (singleton(NumData) | singleton(StrData))
+        def default_data_type
+          NumData
+        end
+
+        #: () -> Symbol
+        def default_tag_name
+          :val
+        end
+
+        #: () -> Symbol
+        def default_ref_tag_name
+          :numRef
+        end
       end
 
       # Axis data source.
@@ -791,13 +853,21 @@ module Xlsxrb
           %i[xVal cat]
         end
 
-        # @param options [Hash{Symbol => untyped}]
-        #: (?Hash[Symbol, untyped] options) -> void
-        def initialize(options = {})
-          @tag_name = :cat
-          @data_type = StrData
-          @ref_tag_name = :strRef
-          super
+        private
+
+        #: () -> singleton(StrData)
+        def default_data_type
+          StrData
+        end
+
+        #: () -> Symbol
+        def default_tag_name
+          :cat
+        end
+
+        #: () -> Symbol
+        def default_ref_tag_name
+          :strRef
         end
       end
 
@@ -825,7 +895,7 @@ module Xlsxrb
         alias depthPercent depth_percent
 
         # @return [Boolean, Integer, nil]
-        attr_accessor :r_ang_ax
+        attr_reader :r_ang_ax
         alias rAngAx r_ang_ax
 
         # @return [Integer, nil]
@@ -877,6 +947,10 @@ module Xlsxrb
         # @param v [Boolean, Integer]
         # @return [untyped]
         #: (bool | Integer v) -> untyped
+        def r_ang_ax=(v)
+          Caxlsx.validate_boolean(v)
+          @r_ang_ax = v
+        end
         alias rAngAx= r_ang_ax=
 
         # @param v [Integer]
@@ -1134,13 +1208,13 @@ module Xlsxrb
         attr_accessor :color
 
         # @return [Boolean]
-        attr_accessor :show_marker
+        attr_reader :show_marker
 
-        # @return [Symbol, String]
-        attr_accessor :marker_symbol
+        # @return [Symbol]
+        attr_reader :marker_symbol
 
         # @return [Boolean]
-        attr_accessor :smooth
+        attr_reader :smooth
 
         # @param chart [Chart]
         # @param options [Hash{Symbol => untyped}]
@@ -1155,29 +1229,44 @@ module Xlsxrb
           self.data = NumDataSource.new(options) unless options[:data].nil?
         end
 
-        # @param v [String]
-        # @return [void]
-        #: (String v) -> void
+        # @param v [Boolean]
+        # @return [bool]
+        #: (bool v) -> bool
+        def show_marker=(v)
+          Caxlsx.validate_boolean(v)
+          @show_marker = v
+        end
+
+        # @param v [Symbol]
+        # @return [Symbol]
+        #: (Symbol v) -> Symbol
+        def marker_symbol=(v)
+          Caxlsx.validate_marker_symbol(v)
+          @marker_symbol = v
+        end
 
         # @param v [Boolean]
-        # @return [void]
-        #: (bool v) -> void
-
-        # @param v [Symbol, String]
-        # @return [void]
-        #: (Symbol | String v) -> void
-
-        # @param v [Boolean]
-        # @return [void]
-        #: (bool v) -> void
+        # @return [bool]
+        #: (bool v) -> bool
+        def smooth=(v)
+          Caxlsx.validate_boolean(v)
+          @smooth = v
+        end
 
         # @param str [String]
         # @return [String]
         #: (?String str) -> String
         def to_xml_string(str = +"")
           super do
-            str << '<c:spPr><a:ln><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill></a:ln></c:spPr>' if color
-            str << '<c:marker><c:symbol val="' << marker_symbol.to_s << '"/></c:marker>' if show_marker
+            if color
+              str << '<c:spPr><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill>'
+              str << '<a:ln w="28800"><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill></a:ln><a:round/></c:spPr>'
+            end
+            if !@show_marker
+              str << '<c:marker><c:symbol val="none"/></c:marker>'
+            elsif @marker_symbol != :default
+              str << '<c:marker><c:symbol val="' << @marker_symbol.to_s << '"/></c:marker>'
+            end
             @labels&.to_xml_string(str)
             @data&.to_xml_string(str)
             str << '<c:smooth val="' << (@smooth ? "1" : "0") << '"/>'
@@ -1291,10 +1380,10 @@ module Xlsxrb
         attr_accessor :color
 
         # @return [String, nil]
-        attr_reader :ln_width
+        attr_accessor :ln_width #: String?
 
         # @return [Boolean]
-        attr_accessor :smooth
+        attr_reader :smooth #: bool?
 
         # @return [Boolean]
         attr_reader :show_marker
@@ -1307,40 +1396,77 @@ module Xlsxrb
         #: (Chart chart, ?Hash[Symbol, untyped] options) -> void
         def initialize(chart, options = {})
           @xData = @yData = nil
-          @color = @ln_width = nil
-          @smooth = false
-          @show_marker = false
+          @color = nil
+          @ln_width = options[:ln_width] unless options[:ln_width].nil?
+          @smooth = if options[:smooth].nil?
+                      chart.respond_to?(:scatter_style) && %i[smooth smoothMarker].include?(chart.scatter_style)
+                    else
+                      Caxlsx.validate_boolean(options[:smooth])
+                      options[:smooth]
+                    end
+          @show_marker = chart.respond_to?(:scatter_style) && %i[lineMarker marker smoothMarker].include?(chart.scatter_style)
           @marker_symbol = :default
           super
-          self.xData = AxDataSource.new(data: options[:xData]) unless options[:xData].nil?
-          self.yData = NumDataSource.new(data: options[:yData]) unless options[:yData].nil?
+          self.xData = AxDataSource.new(tag_name: :xVal, data: options[:xData]) unless options[:xData].nil?
+          self.yData = NumDataSource.new(tag_name: :yVal, data: options[:yData]) unless options[:yData].nil?
         end
 
-        # @param v [AxDataSource]
-        # @return [void]
-        #: (AxDataSource v) -> void
+        # @param v [Boolean]
+        # @return [bool]
+        #: (bool v) -> bool
+        def smooth=(v)
+          Caxlsx.validate_boolean(v)
+          @smooth = v
+        end
 
-        # @param v [NumDataSource]
-        # @return [void]
-        #: (NumDataSource v) -> void
-
-        # @param v [String]
-        # @return [void]
-        #: (String v) -> void
+        # @param v [Symbol]
+        # @return [Symbol]
+        #: (Symbol v) -> Symbol
+        def marker_symbol=(v)
+          Caxlsx.validate_marker_symbol(v)
+          @marker_symbol = v
+        end
 
         # @param v [Boolean]
-        # @return [void]
-        #: (bool v) -> void
+        # @return [bool]
+        #: (bool v) -> bool
+        def show_marker=(v)
+          Caxlsx.validate_boolean(v)
+          @show_marker = v
+        end
 
         # @param str [String]
         # @return [String]
         #: (?String str) -> String
         def to_xml_string(str = +"")
           super do
-            str << '<c:spPr><a:ln><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill></a:ln></c:spPr>' if color
+            if color
+              str << '<c:spPr><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill>'
+              str << '<a:ln><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill></a:ln></c:spPr>'
+              str << '<c:marker><c:spPr><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill>'
+              str << '<a:ln><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill></a:ln></c:spPr>'
+              str << marker_symbol_xml
+              str << "</c:marker>"
+            else
+              str << "<c:marker>" << marker_symbol_xml << "</c:marker>"
+            end
+            str << '<c:spPr><a:ln w="' << ln_width.to_s << '"/></c:spPr>' if ln_width
             @xData&.to_xml_string(str)
             @yData&.to_xml_string(str)
             str << '<c:smooth val="' << (@smooth ? "1" : "0") << '"/>'
+          end
+        end
+
+        private
+
+        #: () -> String
+        def marker_symbol_xml
+          if !@show_marker
+            '<c:symbol val="none"/>'
+          elsif @marker_symbol != :default
+            +'<c:symbol val="' << @marker_symbol.to_s << '"/>'
+          else
+            ""
           end
         end
       end
@@ -1356,28 +1482,69 @@ module Xlsxrb
         # @return [String, nil]
         attr_accessor :color
 
+        # @return [Boolean]
+        attr_reader :show_marker
+
+        # @return [Symbol]
+        attr_reader :marker_symbol
+
+        # @return [Boolean]
+        attr_reader :smooth
+
         # @param chart [Chart]
         # @param options [Hash{Symbol => untyped}]
         #: (Chart chart, ?Hash[Symbol, untyped] options) -> void
         def initialize(chart, options = {})
           @color = nil
+          @show_marker = false
+          @marker_symbol = options[:marker_symbol] || :default
+          @smooth = false
           super
           self.labels = AxDataSource.new(data: options[:labels]) unless options[:labels].nil?
           self.data = NumDataSource.new(options) unless options[:data].nil?
         end
 
-        # @param v [String]
-        # @return [void]
-        #: (String v) -> void
+        # @param v [Boolean]
+        # @return [bool]
+        #: (bool v) -> bool
+        def show_marker=(v)
+          Caxlsx.validate_boolean(v)
+          @show_marker = v
+        end
+
+        # @param v [Symbol]
+        # @return [Symbol]
+        #: (Symbol v) -> Symbol
+        def marker_symbol=(v)
+          Caxlsx.validate_marker_symbol(v)
+          @marker_symbol = v
+        end
+
+        # @param v [Boolean]
+        # @return [bool]
+        #: (bool v) -> bool
+        def smooth=(v)
+          Caxlsx.validate_boolean(v)
+          @smooth = v
+        end
 
         # @param str [String]
         # @return [String]
         #: (?String str) -> String
         def to_xml_string(str = +"")
           super do
-            str << '<c:spPr><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill></c:spPr>' if color
+            if color
+              str << '<c:spPr><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill>'
+              str << '<a:ln w="28800"><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill></a:ln><a:round/></c:spPr>'
+            end
+            if !@show_marker
+              str << '<c:marker><c:symbol val="none"/></c:marker>'
+            elsif @marker_symbol != :default
+              str << '<c:marker><c:symbol val="' << @marker_symbol.to_s << '"/></c:marker>'
+            end
             @labels&.to_xml_string(str)
             @data&.to_xml_string(str)
+            str << '<c:smooth val="' << (@smooth ? "1" : "0") << '"/>'
           end
         end
 
@@ -1411,34 +1578,30 @@ module Xlsxrb
         # @return [NumDataSource, nil]
         attr_accessor :bubbleSize
 
+        # @return [String, nil]
+        attr_accessor :color
+
         # @param chart [Chart]
         # @param options [Hash{Symbol => untyped}]
         #: (Chart chart, ?Hash[Symbol, untyped] options) -> void
         def initialize(chart, options = {})
           @xData = @yData = @bubbleSize = nil
+          @color = nil
           super
-          self.xData = AxDataSource.new(data: options[:xData]) unless options[:xData].nil?
-          self.yData = NumDataSource.new(data: options[:yData]) unless options[:yData].nil?
+          self.xData = AxDataSource.new(tag_name: :xVal, data: options[:xData]) unless options[:xData].nil?
+          self.yData = NumDataSource.new(tag_name: :yVal, data: options[:yData]) unless options[:yData].nil?
           self.bubbleSize = NumDataSource.new(data: options[:bubbleSize], tag_name: :bubbleSize) unless options[:bubbleSize].nil?
         end
-
-        # @param v [AxDataSource]
-        # @return [void]
-        #: (AxDataSource v) -> void
-
-        # @param v [NumDataSource]
-        # @return [void]
-        #: (NumDataSource v) -> void
-
-        # @param v [NumDataSource]
-        # @return [void]
-        #: (NumDataSource v) -> void
 
         # @param str [String]
         # @return [String]
         #: (?String str) -> String
         def to_xml_string(str = +"")
           super do
+            if color
+              str << '<c:spPr><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill>'
+              str << '<a:ln><a:solidFill><a:srgbClr val="' << color << '"/></a:solidFill></a:ln></c:spPr>'
+            end
             @xData&.to_xml_string(str)
             @yData&.to_xml_string(str)
             @bubbleSize&.to_xml_string(str)
@@ -1460,7 +1623,7 @@ module Xlsxrb
         attr_reader :series_type
 
         # @return [Boolean, Integer]
-        attr_accessor :vary_colors
+        attr_reader :vary_colors
 
         # @return [Title]
         attr_reader :title
@@ -1492,9 +1655,10 @@ module Xlsxrb
 
         # @param frame [GraphicFrame]
         # @param options [Hash{Symbol => untyped}]
-        #: (GraphicFrame frame, ?Hash[Symbol, untyped] options) -> void
+        #: (GraphicFrame frame, ?Hash[Symbol, untyped] options) ?{ (Chart) -> void } -> void
         def initialize(frame, options = {})
           @graphic_frame = frame
+          @graphic_frame.anchor.drawing.worksheet.workbook.charts << self
           @series = SimpleTypedList.new(Series)
           @series_type = Series
           @title = Title.new
@@ -1503,11 +1667,15 @@ module Xlsxrb
           @display_blanks_as = :gap
           @plot_visible_only = true
           @rounded_corners = true
-          @style = nil
+          @vary_colors = true unless defined?(@vary_colors)
+          @style = 18
           @bg_color = nil
-          @view_3D = nil
+          @view_3D = nil unless defined?(@view_3D)
           @d_lbls = nil
           parse_options(options)
+          start_at(*options[:start_at]) if options[:start_at]
+          end_at(*options[:end_at]) if options[:end_at]
+          yield self if block_given?
         end
 
         # @return [DLbls]
@@ -1517,8 +1685,12 @@ module Xlsxrb
         end
 
         # @param v [Boolean, Integer]
-        # @return [void]
-        #: (bool | Integer v) -> void
+        # @return [untyped]
+        #: (bool | Integer v) -> untyped
+        def vary_colors=(v)
+          Caxlsx.validate_boolean(v)
+          @vary_colors = v
+        end
 
         # @return [Relationship]
         #: () -> Relationship
@@ -1554,7 +1726,8 @@ module Xlsxrb
         # @return [void]
         #: (String v) -> void
         def title_size=(v)
-          @title.text_size = v unless v.to_s.empty?
+          Caxlsx.validate_string(v)
+          @title.text_size = v unless v.empty?
         end
 
         # @param v [Boolean]
@@ -1666,7 +1839,7 @@ module Xlsxrb
           str << '<c:chartSpace xmlns:c="' << XML_NS_C << '" xmlns:a="' << XML_NS_A << '" xmlns:r="' << XML_NS_R << '">'
           str << '<c:date1904 val="' << Workbook.date1904.to_s << '"/>'
           str << '<c:roundedCorners val="' << rounded_corners.to_s << '"/>'
-          str << '<c:style val="' << style.to_s << '"/>'
+          str << '<c:style val="' << style.to_s << '"/>' unless style.nil?
           str << "<c:chart>"
           @title.to_xml_string(str) unless @title.empty?
           str << '<c:autoTitleDeleted val="' << @title.empty?.to_s << '"/>'
@@ -2065,7 +2238,7 @@ module Xlsxrb
         # @return [Symbol]
         #: (Symbol v) -> Symbol
         def grouping=(v)
-          RestrictionValidator.validate("LineChart.grouping", %i[percentStacked clustered standard stacked], v)
+          RestrictionValidator.validate("LineChart.grouping", %i[percentStacked standard stacked], v)
           @grouping = v
         end
 
@@ -2075,18 +2248,27 @@ module Xlsxrb
           @axes ||= Axes.new(cat_axis: CatAxis, val_axis: ValAxis)
         end
 
+        # @return [String]
+        #: () -> String
+        def node_name
+          name = self.class.name || "LineChart"
+          short = name.split("::").last || "LineChart"
+          "#{short[0]&.downcase}#{short[1..]}"
+        end
+
         # @param str [String]
         # @return [String]
         #: (?String str) -> String
         def to_xml_string(str = +"")
           super do
-            str << "<c:lineChart>"
+            str << "<c:" << node_name << ">"
             str << '<c:grouping val="' << grouping.to_s << '"/>'
             str << '<c:varyColors val="' << vary_colors.to_s << '"/>'
             @series.each { |ser| ser.to_xml_string(str) }
             @d_lbls&.to_xml_string(str)
+            yield if block_given?
             axes.to_xml_string(str, ids: true)
-            str << "</c:lineChart>"
+            str << "</c:" << node_name << ">"
             axes.to_xml_string(str)
           end
         end

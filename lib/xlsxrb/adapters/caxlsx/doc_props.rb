@@ -25,7 +25,7 @@ module Xlsxrb
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
-          @creator = "caxlsx"
+          @creator = "axlsx"
           @created = Time.now
           @last_modified_by = @creator
           @modified = @created

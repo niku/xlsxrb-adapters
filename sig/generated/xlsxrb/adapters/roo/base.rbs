@@ -3,8 +3,38 @@
 module Xlsxrb
   module Adapters
     module Roo
+      TEMP_PREFIX: String
+
+      # Manages temporary directory tracking and finalization compatible with Roo::Tempdir.
+      module Tempdir
+        # Removes all tracked temporary directories for an object ID.
+        #
+        # @param obj_id [Integer]
+        # @return [void]
+        # : (Integer obj_id) -> void
+        def finalize_tempdirs: (Integer obj_id) -> void
+
+        # Creates and tracks a temporary directory for cleanup on finalization.
+        #
+        # @param object [Object]
+        # @param prefix [String, nil]
+        # @param root [String, nil]
+        # @return [String]
+        # : (untyped object, String? prefix, String? root) -> String
+        def make_tempdir: (untyped object, String? prefix, String? root) -> String
+      end
+
       # Base spreadsheet abstraction matching Roo::Base.
       class Base
+        extend Tempdir
+
+        # Returns finalizer proc compatible with ObjectSpace.define_finalizer.
+        #
+        # @param object_id [Integer]
+        # @return [Proc]
+        # : (Integer object_id) -> Proc
+        def self.finalize: (Integer object_id) -> Proc
+
         attr_reader headers: untyped
 
         attr_accessor header_line: untyped

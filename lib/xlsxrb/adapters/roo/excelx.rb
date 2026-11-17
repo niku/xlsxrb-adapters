@@ -570,6 +570,8 @@ module Xlsxrb
         #: () -> void
         def close
           @sheet_context&.[](:zip)&.close
+          @tmpdir = nil
+          Base.finalize_tempdirs(object_id)
         end
 
         # Reloads the workbook file.
@@ -1200,7 +1202,7 @@ module Xlsxrb
             coord = Utils.extract_coordinate(ref)
             text_parts = []
             inner.scan(%r{<t(?:\s+[^>]*)?>(.*?)</t>}m) do |t_match|
-              text_parts << unescape_xml(t_match[0])
+              text_parts << unescape_xml(t_match[0]).gsub("_x000D_", "\n").gsub("\r\n", "\n").gsub("\r", "\n")
             end
             comments[coord] = text_parts.join
           end

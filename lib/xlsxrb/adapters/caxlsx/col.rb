@@ -54,13 +54,13 @@ module Xlsxrb
         #: (untyped v) -> void
         def collapsed=(v)
           Caxlsx.validate_boolean(v)
-          @collapsed = Caxlsx.booleanize(v)
+          @collapsed = v
         end
 
         #: (untyped v) -> void
         def hidden=(v)
           Caxlsx.validate_boolean(v)
-          @hidden = Caxlsx.booleanize(v)
+          @hidden = v
         end
 
         #: (untyped v) -> void
@@ -75,7 +75,7 @@ module Xlsxrb
         #: (untyped v) -> void
         def phonetic=(v)
           Caxlsx.validate_boolean(v)
-          @phonetic = Caxlsx.booleanize(v)
+          @phonetic = v
         end
 
         #: (untyped v) -> void
@@ -86,8 +86,9 @@ module Xlsxrb
 
         #: (untyped v) -> void
         def width=(v)
+          Caxlsx.validate_unsigned_numeric(v) unless v.nil?
           @custom_width = @best_fit = !v.nil?
-          @width = v.nil? ? nil : [v.to_f, MAX_WIDTH].min
+          @width = v.nil? ? nil : [v, MAX_WIDTH].min
         end
 
         # Updates column width based on cell autowidth and fixed width settings
@@ -96,8 +97,6 @@ module Xlsxrb
         # @param use_autowidth [Boolean]
         #: (untyped cell, ?untyped fixed_width, ?bool use_autowidth) -> void
         def update_width(cell, fixed_width = nil, use_autowidth = true)
-          return if @ignore_cell_width
-
           cell_width = case fixed_width
                        when Numeric
                          fixed_width
@@ -109,10 +108,7 @@ module Xlsxrb
                          raise ArgumentError, "fixed_with must be a Numeric, :auto, :ignore or nil, but is '#{fixed_width.inspect}'"
                        end
 
-          return unless cell_width && cell_width > (@width || 0)
-
-          @custom_width = @best_fit = true
-          @width = [cell_width.to_f, MAX_WIDTH].min
+          self.width = cell_width unless (@width || 0) > (cell_width || 0)
         end
 
         #: (?String str) -> String

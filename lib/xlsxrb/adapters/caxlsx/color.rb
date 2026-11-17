@@ -55,7 +55,7 @@ module Xlsxrb
         #: (untyped v) -> void
         def auto=(v)
           Caxlsx.validate_boolean(v)
-          @auto = Caxlsx.booleanize(v)
+          @auto = v
         end
 
         #: (untyped v) -> void
@@ -76,7 +76,7 @@ module Xlsxrb
         #: (untyped v) -> void
         def tint=(v)
           Caxlsx.validate_float(v)
-          @tint = v.to_f
+          @tint = v
         end
 
         #: (?String str, ?String tag_name) -> String

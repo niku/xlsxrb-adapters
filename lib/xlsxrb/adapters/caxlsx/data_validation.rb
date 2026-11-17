@@ -61,8 +61,9 @@ module Xlsxrb
         # @param options [Hash{Symbol => untyped}]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
-          @allowBlank = @showErrorMessage = @showInputMessage = false
-          @showDropDown = false
+          @formula1 = @formula2 = @error = @errorTitle = @operator = @prompt = @promptTitle = @sqref = nil
+          @allowBlank = @showErrorMessage = true
+          @showDropDown = @showInputMessage = false
           @errorStyle = :stop
           @type = :none
           parse_options(options)
@@ -153,6 +154,7 @@ module Xlsxrb
         # @return [Boolean]
         #: (bool v) -> bool
         def showDropDown=(v)
+          warn "The `showDropDown` has an inverted logic, false shows the dropdown list! Please use `hideDropDown` instead."
           Caxlsx.validate_boolean(v)
           @showDropDown = v
         end

@@ -78,11 +78,36 @@ module Xlsxrb
 
         private
 
+        # @return [Array[Hash[Symbol, untyped]]]
+        # : () -> Array[Hash[Symbol, untyped]]
+        def parts: () -> Array[Hash[Symbol, untyped]]
+
+        # @param schema_path [String]
+        # @param xml [String]
+        # @return [Array[untyped]]
+        # : (String schema_path, String xml) -> Array[untyped]
+        def validate_single_doc: (String schema_path, String xml) -> Array[untyped]
+
+        # @return [untyped]
+        # : () -> untyped
+        def content_types: () -> untyped
+
+        # @return [untyped]
+        # : () -> untyped
+        def base_content_types: () -> untyped
+
+        # @return [Relationships]
+        # : () -> Relationships
+        def relationships: () -> Relationships
+
         # @param options [Hash{Symbol => untyped}, Boolean]
         # @param secondary_options [Hash{Symbol => untyped}, nil]
         # @return [Array[untyped]]
         # : (Hash[Symbol, untyped] | bool options, ?Hash[Symbol, untyped]? secondary_options) -> Array[untyped]
         def parse_serialize_options: (Hash[Symbol, untyped] | bool options, ?Hash[Symbol, untyped]? secondary_options) -> Array[untyped]
+
+        # : () -> void
+        def require_ooxml_crypt!: () -> void
       end
     end
   end

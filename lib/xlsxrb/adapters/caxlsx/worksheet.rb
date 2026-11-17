@@ -541,7 +541,7 @@ module Xlsxrb
         #: (String name) -> void
         def name=(name)
           validate_sheet_name(name)
-          @name = name
+          @name = Caxlsx.coder.encode(name)
         end
 
         # @param value [Boolean]
@@ -1088,7 +1088,7 @@ module Xlsxrb
           parts = cell_def.split(":").map { |part| name_to_cell(part) }
           if parts.size == 1
             parts.first
-          elsif parts.size > 2 || parts.first.nil?
+          elsif parts.size > 2 || parts.any?(&:nil?)
             raise ArgumentError, format(ERR_CELL_REFERENCE_INVALID, cell_def)
           else
             first, last = parts
@@ -1275,19 +1275,30 @@ module Xlsxrb
               tab_selected: @sheet_view.tab_selected,
               zoom_scale: @sheet_view.zoom_scale
             }.compact
-            if @sheet_view.pane
-              facade_meta[:freeze_pane] = {
-                x_split: @sheet_view.pane.x_split,
-                y_split: @sheet_view.pane.y_split,
-                top_left_cell: @sheet_view.pane.top_left_cell,
-                state: @sheet_view.pane.state
-              }.compact
+            pane = @sheet_view.instance_variable_get(:@pane)
+            if pane
+              if %w[split frozenSplit].include?(pane.state)
+                facade_meta[:split_pane] = {
+                  x_split: pane.x_split,
+                  y_split: pane.y_split,
+                  top_left_cell: pane.top_left_cell,
+                  active_pane: pane.active_pane,
+                  state: pane.state
+                }.compact
+              else
+                facade_meta[:freeze_pane] = {
+                  column: pane.x_split,
+                  row: pane.y_split,
+                  top_left_cell: pane.top_left_cell,
+                  active_pane: pane.active_pane,
+                  state: pane.state
+                }.compact
+              end
             end
             if @sheet_view.selections && !@sheet_view.selections.empty?
-              facade_meta[:selection] = @sheet_view.selections.map do |sel|
-                pane_str = sel.pane ? Caxlsx.camel(sel.pane.to_s, false) : nil
+              facade_meta[:selection] = @sheet_view.selections.each_value.map do |sel|
                 {
-                  pane: pane_str,
+                  pane: sel.pane,
                   active_cell: sel.active_cell,
                   active_cell_id: sel.active_cell_id,
                   sqref: sel.sqref
@@ -1482,7 +1493,7 @@ module Xlsxrb
           sheet_props[:show_outline_symbols] = @sheet_view.show_outline_symbols if @sheet_view&.show_outline_symbols
 
           Xlsxrb::Elements::Worksheet.new(
-            name: name,
+            name: Caxlsx.coder.decode(name),
             rows: sorted_rows,
             columns: cols_data,
             charts: charts_data,
@@ -1497,6 +1508,7 @@ module Xlsxrb
             dimension: dim_str,
             sheet_view: facade_meta[:sheet_view],
             freeze_pane: facade_meta[:freeze_pane],
+            split_pane: facade_meta[:split_pane],
             selection: facade_meta[:selection],
             sheet_properties: sheet_props.empty? ? nil : sheet_props
           )
@@ -1566,6 +1578,8 @@ module Xlsxrb
         # @return [Array[Cell]]
         #: (Cell first, Cell last) -> Array[Cell]
         def range(first, last)
+          raise ArgumentError, ERR_CELL_REFERENCE_INVALID if first.nil? || last.nil?
+
           cells_result = []
           first_row = first.row&.row_index || 0
           last_row = last.row&.row_index || 0
@@ -1593,24 +1607,10 @@ module Xlsxrb
         # @return [void]
         #: (Row row, ?Array[Numeric | Symbol | nil]? widths) -> void
         def update_column_info(row, widths = nil)
-          use_auto = workbook.use_autowidth
-          return unless use_auto || widths
-
           row.cells.each_with_index do |cell, idx|
             w = widths ? widths[idx] : nil
             col = find_or_create_column_info(idx)
-            if w == :ignore
-              col.ignore_cell_width = true
-            elsif w == :auto
-              col.ignore_cell_width = false
-              col.width = nil
-            elsif w.is_a?(Numeric)
-              col.width = w
-            elsif !col.width.nil?
-              next
-            else
-              col.update_width(cell, nil, use_auto)
-            end
+            col.update_width(cell, w, workbook.use_autowidth)
           end
         end
 

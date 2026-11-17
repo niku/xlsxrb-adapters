@@ -110,6 +110,13 @@ module Xlsxrb
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
 
+        private
+
+        # : () -> Numeric
+        def font_size: () -> Numeric
+
+        public
+
         # Converts run font styling to a font hash for Xlsxrb
         #
         # @return [Hash{Symbol => untyped}]

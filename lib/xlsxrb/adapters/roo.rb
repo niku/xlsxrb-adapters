@@ -28,6 +28,15 @@ module Xlsxrb
     # Roo adapter module providing a drop-in compatible interface for Roo (.xlsx & .xlsm)
     # without hijacking the global ::Roo namespace by default.
     module Roo
+      # Non-XLSX format stubs referenced by upstream test helpers.
+      class OpenOffice < Base
+      end
+
+      LibreOffice = OpenOffice
+
+      class CSV < Base
+      end
+
       # Converts an Xlsxrb::Elements::Workbook to an adapter Excelx workbook.
       #
       # @param xlsxrb_workbook [Xlsxrb::Elements::Workbook]

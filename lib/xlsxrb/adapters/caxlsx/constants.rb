@@ -10,7 +10,7 @@ module Xlsxrb
 
       # Error messages
       ERR_SHEET_NAME_EMPTY = "Your worksheet name cannot be empty"
-      ERR_SHEET_NAME_TOO_LONG = "Your worksheet name '%s' is too long. Worksheet names must be %d characters or less"
+      ERR_SHEET_NAME_TOO_LONG = "Your worksheet name '%s' is too long. Worksheet names must be 31 characters (bytes) or less"
       ERR_SHEET_NAME_CHARACTER_FORBIDDEN = "Your worksheet name '%s' contains a character that is forbidden. Worksheet names cannot contain %s"
       ERR_DUPLICATE_SHEET_NAME = "There is already a worksheet in this workbook named '%s'"
       ERR_CELL_REFERENCE_INVALID = "Invalid cell reference: %s. Cell references must be in the format 'A1' or 'A1:B2'"
@@ -139,7 +139,7 @@ module Xlsxrb
       DIGITAL_SIGNATURE_R = "http://schemas.openxmlformats.org/package/2006/relationships/digital-signature/origin"
       DIGITAL_SIGNATURE_NS = "http://schemas.openxmlformats.org/package/2006/digital-signature"
 
-      CONTROL_CHARS = '\x00-\x08\x0B\x0C\x0E-\x1F\x7F'
+      CONTROL_CHARS = "\x00-\x08\x0B\x0C\x0E-\x1F\x7F"
       ENCODING = "UTF-8"
 
       # Formula prefixes
@@ -157,7 +157,13 @@ module Xlsxrb
 
       # Valid collections
       VALID_BOOLEAN_CLASSES = [TrueClass, FalseClass, Integer, String, Symbol].freeze
-      VALID_BOOLEAN_VALUES = [true, false, 1, 0, "1", "0", "true", "false", true, false].freeze
+      VALID_BOOLEAN_VALUES = ([true, false, 1, 0, "1", "0", "true", "false"] + %i[true false]).freeze
+      VALID_CONTENT_TYPE_VALUES = [
+        TABLE_CT, WORKBOOK_CT, APP_CT, RELS_CT, STYLES_CT, THEME_CT, XML_CT,
+        WORKSHEET_CT, SHARED_STRINGS_CT, CORE_CT, CHART_CT, JPEG_CT, GIF_CT,
+        PNG_CT, DRAWING_CT, COMMENT_CT, VML_DRAWING_CT, PIVOT_TABLE_CT,
+        PIVOT_TABLE_CACHE_DEFINITION_CT
+      ].freeze
       VALID_CELL_U_VALUES = %i[none single double singleAccounting doubleAccounting].freeze
       VALID_HORIZONTAL_ALIGNMENT_VALUES = %i[general left center right fill justify centerContinuous distributed].freeze
       VALID_VERTICAL_ALIGNMENT_VALUES = %i[top center bottom justify distributed].freeze
@@ -191,7 +197,7 @@ module Xlsxrb
       NUMERIC_REGEX = /\A-?[0-9]+\z/
       SAFE_FLOAT_REGEX = /\A-?[0-9]*\.[0-9]+\z/
       MAYBE_FLOAT_REGEX = /\A-?[0-9]+(?:\.[0-9]+)?e(?<exp>[+-]?[0-9]+)\z/i
-      ISO_8601_REGEX = /\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?\z/
+      ISO_8601_REGEX = /\A(-?(?:[1-9][0-9]*)?[0-9]{4})-(1[0-2]|0[1-9])-(3[01]|0[1-9]|[12][0-9])T(2[0-3]|[01][0-9]):([0-5][0-9]):([0-5][0-9])(\.[0-9]+)?\z/
     end
   end
 end

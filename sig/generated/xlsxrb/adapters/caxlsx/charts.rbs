@@ -152,8 +152,8 @@ module Xlsxrb
         # @return [Boolean]
         attr_reader gridlines: untyped
 
-        # @return [Integer, Boolean]
-        attr_accessor delete: untyped
+        # @return [Boolean, Integer]
+        attr_reader delete: untyped
 
         # @return [Title, nil]
         attr_reader title: untyped
@@ -205,6 +205,11 @@ module Xlsxrb
         # : (bool v) -> bool
         def gridlines=: (bool v) -> bool
 
+        # @param v [Boolean, Integer]
+        # @return [untyped]
+        # : (bool | Integer v) -> untyped
+        def delete=: (bool | Integer v) -> untyped
+
         # @param v [Symbol]
         # @return [Symbol]
         # : (Symbol v) -> Symbol
@@ -231,7 +236,7 @@ module Xlsxrb
         LBL_OFFSET_REGEX: ::Regexp
 
         # @return [Integer, Boolean]
-        attr_accessor auto: untyped
+        attr_reader auto: untyped
 
         # @return [Symbol]
         attr_reader lbl_algn: untyped
@@ -270,6 +275,11 @@ module Xlsxrb
         def tick_mark_skip=: (Integer? v) -> Integer?
 
         alias tickMarkSkip= tick_mark_skip=
+
+        # @param v [Boolean, Integer]
+        # @return [untyped]
+        # : (bool | Integer v) -> untyped
+        def auto=: (bool | Integer v) -> untyped
 
         # @param v [Symbol]
         # @return [Symbol]
@@ -317,6 +327,34 @@ module Xlsxrb
 
       # Series axis.
       class SerAxis < Axis
+        # @return [Integer, nil]
+        attr_reader tick_lbl_skip: untyped
+
+        alias tickLblSkip tick_lbl_skip
+
+        # @return [Integer, nil]
+        attr_reader tick_mark_skip: untyped
+
+        alias tickMarkSkip tick_mark_skip
+
+        # @param options [Hash{Symbol => untyped}]
+        # : (?Hash[Symbol, untyped] options) -> void
+        def initialize: (?Hash[Symbol, untyped] options) -> void
+
+        # @param v [Integer, nil]
+        # @return [Integer, nil]
+        # : (Integer? v) -> Integer?
+        def tick_lbl_skip=: (Integer? v) -> Integer?
+
+        alias tickLblSkip= tick_lbl_skip=
+
+        # @param v [Integer, nil]
+        # @return [Integer, nil]
+        # : (Integer? v) -> Integer?
+        def tick_mark_skip=: (Integer? v) -> Integer?
+
+        alias tickMarkSkip= tick_mark_skip=
+
         # @param str [String]
         # @return [String]
         # : (?String str) -> String
@@ -474,6 +512,17 @@ module Xlsxrb
         # @return [String]
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
+
+        private
+
+        # : () -> (singleton(NumData) | singleton(StrData))
+        def default_data_type: () -> (singleton(NumData) | singleton(StrData))
+
+        # : () -> Symbol
+        def default_tag_name: () -> Symbol
+
+        # : () -> Symbol
+        def default_ref_tag_name: () -> Symbol
       end
 
       # Axis data source.
@@ -481,9 +530,16 @@ module Xlsxrb
         # @return [Array[Symbol]]
         def self.allowed_tag_names: () -> untyped
 
-        # @param options [Hash{Symbol => untyped}]
-        # : (?Hash[Symbol, untyped] options) -> void
-        def initialize: (?Hash[Symbol, untyped] options) -> void
+        private
+
+        # : () -> singleton(StrData)
+        def default_data_type: () -> singleton(StrData)
+
+        # : () -> Symbol
+        def default_tag_name: () -> Symbol
+
+        # : () -> Symbol
+        def default_ref_tag_name: () -> Symbol
       end
 
       # 3D view properties for charts.
@@ -515,7 +571,7 @@ module Xlsxrb
         alias depthPercent depth_percent
 
         # @return [Boolean, Integer, nil]
-        attr_accessor r_ang_ax: untyped
+        attr_reader r_ang_ax: untyped
 
         alias rAngAx r_ang_ax
 
@@ -557,6 +613,8 @@ module Xlsxrb
         # @param v [Boolean, Integer]
         # @return [untyped]
         # : (bool | Integer v) -> untyped
+        def r_ang_ax=: (bool | Integer v) -> untyped
+
         alias rAngAx= r_ang_ax=
 
         # @param v [Integer]
@@ -711,18 +769,33 @@ module Xlsxrb
         attr_accessor color: untyped
 
         # @return [Boolean]
-        attr_accessor show_marker: untyped
+        attr_reader show_marker: untyped
 
-        # @return [Symbol, String]
-        attr_accessor marker_symbol: untyped
+        # @return [Symbol]
+        attr_reader marker_symbol: untyped
 
         # @return [Boolean]
-        attr_accessor smooth: untyped
+        attr_reader smooth: untyped
 
         # @param chart [Chart]
         # @param options [Hash{Symbol => untyped}]
         # : (Chart chart, ?Hash[Symbol, untyped] options) -> void
         def initialize: (Chart chart, ?Hash[Symbol, untyped] options) -> void
+
+        # @param v [Boolean]
+        # @return [bool]
+        # : (bool v) -> bool
+        def show_marker=: (bool v) -> bool
+
+        # @param v [Symbol]
+        # @return [Symbol]
+        # : (Symbol v) -> Symbol
+        def marker_symbol=: (Symbol v) -> Symbol
+
+        # @param v [Boolean]
+        # @return [bool]
+        # : (bool v) -> bool
+        def smooth=: (bool v) -> bool
 
         # @param str [String]
         # @return [String]
@@ -801,10 +874,10 @@ module Xlsxrb
         attr_accessor color: untyped
 
         # @return [String, nil]
-        attr_reader ln_width: untyped
+        attr_accessor ln_width: String?
 
         # @return [Boolean]
-        attr_accessor smooth: untyped
+        attr_reader smooth: bool?
 
         # @return [Boolean]
         attr_reader show_marker: untyped
@@ -817,10 +890,30 @@ module Xlsxrb
         # : (Chart chart, ?Hash[Symbol, untyped] options) -> void
         def initialize: (Chart chart, ?Hash[Symbol, untyped] options) -> void
 
+        # @param v [Boolean]
+        # @return [bool]
+        # : (bool v) -> bool
+        def smooth=: (bool v) -> bool
+
+        # @param v [Symbol]
+        # @return [Symbol]
+        # : (Symbol v) -> Symbol
+        def marker_symbol=: (Symbol v) -> Symbol
+
+        # @param v [Boolean]
+        # @return [bool]
+        # : (bool v) -> bool
+        def show_marker=: (bool v) -> bool
+
         # @param str [String]
         # @return [String]
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
+
+        private
+
+        # : () -> String
+        def marker_symbol_xml: () -> String
       end
 
       # Area series.
@@ -834,10 +927,34 @@ module Xlsxrb
         # @return [String, nil]
         attr_accessor color: untyped
 
+        # @return [Boolean]
+        attr_reader show_marker: untyped
+
+        # @return [Symbol]
+        attr_reader marker_symbol: untyped
+
+        # @return [Boolean]
+        attr_reader smooth: untyped
+
         # @param chart [Chart]
         # @param options [Hash{Symbol => untyped}]
         # : (Chart chart, ?Hash[Symbol, untyped] options) -> void
         def initialize: (Chart chart, ?Hash[Symbol, untyped] options) -> void
+
+        # @param v [Boolean]
+        # @return [bool]
+        # : (bool v) -> bool
+        def show_marker=: (bool v) -> bool
+
+        # @param v [Symbol]
+        # @return [Symbol]
+        # : (Symbol v) -> Symbol
+        def marker_symbol=: (Symbol v) -> Symbol
+
+        # @param v [Boolean]
+        # @return [bool]
+        # : (bool v) -> bool
+        def smooth=: (bool v) -> bool
 
         # @param str [String]
         # @return [String]
@@ -868,6 +985,9 @@ module Xlsxrb
         # @return [NumDataSource, nil]
         attr_accessor bubbleSize: untyped
 
+        # @return [String, nil]
+        attr_accessor color: untyped
+
         # @param chart [Chart]
         # @param options [Hash{Symbol => untyped}]
         # : (Chart chart, ?Hash[Symbol, untyped] options) -> void
@@ -893,7 +1013,7 @@ module Xlsxrb
         attr_reader series_type: untyped
 
         # @return [Boolean, Integer]
-        attr_accessor vary_colors: untyped
+        attr_reader vary_colors: untyped
 
         # @return [Title]
         attr_reader title: untyped
@@ -926,12 +1046,17 @@ module Xlsxrb
 
         # @param frame [GraphicFrame]
         # @param options [Hash{Symbol => untyped}]
-        # : (GraphicFrame frame, ?Hash[Symbol, untyped] options) -> void
-        def initialize: (GraphicFrame frame, ?Hash[Symbol, untyped] options) -> void
+        # : (GraphicFrame frame, ?Hash[Symbol, untyped] options) ?{ (Chart) -> void } -> void
+        def initialize: (GraphicFrame frame, ?Hash[Symbol, untyped] options) ?{ (Chart) -> void } -> void
 
         # @return [DLbls]
         # : () -> DLbls
         def d_lbls: () -> DLbls
+
+        # @param v [Boolean, Integer]
+        # @return [untyped]
+        # : (bool | Integer v) -> untyped
+        def vary_colors=: (bool | Integer v) -> untyped
 
         # @return [Relationship]
         # : () -> Relationship
@@ -1233,6 +1358,10 @@ module Xlsxrb
         # @return [Axes]
         # : () -> Axes
         def axes: () -> Axes
+
+        # @return [String]
+        # : () -> String
+        def node_name: () -> String
 
         # @param str [String]
         # @return [String]

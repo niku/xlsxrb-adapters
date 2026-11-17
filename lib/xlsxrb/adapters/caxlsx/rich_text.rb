@@ -60,7 +60,7 @@ module Xlsxrb
 
         #: (untyped v) -> void
         def family=(v)
-          set_run_style :validate_family, :family, v.to_i
+          set_run_style :validate_family, :family, v
         end
 
         #: (untyped v) -> void
@@ -100,7 +100,8 @@ module Xlsxrb
 
         #: (untyped v) -> void
         def u=(v)
-          v = :single if [true, 1, true, "true"].include?(v)
+          v = :single if [true, 1, "true"].include?(v) || (v.is_a?(Symbol) && v.to_s == "true")
+          v = :none if [false, 0, "false"].include?(v) || (v.is_a?(Symbol) && v.to_s == "false")
           set_run_style :validate_cell_u, :u, v
         end
 
@@ -140,28 +141,69 @@ module Xlsxrb
         def autowidth(widtharray)
           return widtharray if @value.nil?
 
-          font_scale = (@sz || 11) / 10.0
-          w = @value.to_s.size * font_scale
-          widtharray[-1] = (widtharray[-1] || 0) + w
+          ws = @cell&.row&.worksheet
+          ws_styles = ws&.styles
+          xf = ws_styles&.cellXfs&.[](@cell.style)
+          wrap = xf&.alignment&.wrap_text
+          fs = font_size
+          if wrap
+            first = true
+            @value.to_s.split(/\r?\n/, -1).each do |line|
+              if first
+                first = false
+              else
+                widtharray << 0.0
+              end
+              widtharray[-1] = (widtharray[-1] || 0.0) + (line.size * (fs / 10.0))
+            end
+          else
+            widtharray[-1] = (widtharray[-1] || 0.0) + (@value.to_s.size * (fs / 10.0))
+          end
           widtharray
         end
 
         #: (?String str) -> String
         def to_xml_string(str = +"")
           str << "<r><rPr>"
-          str << %(<rFont val="#{@font_name}"/>) if @font_name
-          str << "<b/>" if @b
-          str << "<i/>" if @i
-          str << "<strike/>" if @strike
-          str << %(<u val="#{@u}"/>) if @u
-          str << %(<vertAlign val="#{@vertAlign}"/>) if @vertAlign
-          str << %(<sz val="#{@sz}"/>) if @sz
-          str << @color.to_xml_string if @color
+          str << %(<rFont val="#{@font_name}"/>) unless @font_name.nil?
+          str << %(<charset val="#{@charset}"/>) unless @charset.nil?
+          str << %(<family val="#{@family}"/>) unless @family.nil?
+          str << %(<b val="#{Caxlsx.booleanize(@b) ? 1 : 0}"/>) unless @b.nil?
+          str << %(<i val="#{Caxlsx.booleanize(@i) ? 1 : 0}"/>) unless @i.nil?
+          str << %(<strike val="#{Caxlsx.booleanize(@strike) ? 1 : 0}"/>) unless @strike.nil?
+          str << %(<outline val="#{Caxlsx.booleanize(@outline) ? 1 : 0}"/>) unless @outline.nil?
+          str << %(<shadow val="#{Caxlsx.booleanize(@shadow) ? 1 : 0}"/>) unless @shadow.nil?
+          str << %(<condense val="#{Caxlsx.booleanize(@condense) ? 1 : 0}"/>) unless @condense.nil?
+          str << %(<extend val="#{Caxlsx.booleanize(@extend) ? 1 : 0}"/>) unless @extend.nil?
+          str << @color.to_xml_string unless @color.nil?
+          str << %(<sz val="#{@sz}"/>) unless @sz.nil?
+          str << %(<u val="#{@u}"/>) unless @u.nil?
+          str << %(<vertAlign val="#{@vertAlign}"/>) unless @vertAlign.nil?
+          str << %(<scheme val="#{@scheme}"/>) unless @scheme.nil?
           str << "</rPr>"
           clean = Caxlsx.trust_input ? @value.to_s : ::CGI.escapeHTML(Caxlsx.sanitize(@value.to_s))
           str << "<t>#{clean}</t></r>"
           str
         end
+
+        private
+
+        #: () -> Numeric
+        def font_size
+          sz_val = @sz
+          return sz_val if sz_val
+
+          ws = @cell&.row&.worksheet
+          styles_obj = ws&.styles
+          return 11 unless styles_obj
+
+          xf = styles_obj.cellXfs[@cell.style || 0]
+          font = (xf && styles_obj.fonts[xf.fontId || 0]) || styles_obj.fonts.first
+          sz_val = font&.sz || 11
+          font&.b || (defined?(@b) && Caxlsx.booleanize(@b) == "1") ? (sz_val * 1.5) : sz_val
+        end
+
+        public
 
         # Converts run font styling to a font hash for Xlsxrb
         #
@@ -239,6 +281,7 @@ module Xlsxrb
         #: (String text, ?Hash[Symbol, untyped] options) -> RichTextRun
         def add_run(text, options = {})
           run = RichTextRun.new(text, options)
+          run.cell = @cell if @cell
           self << run
           run
         end

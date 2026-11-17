@@ -2,11 +2,77 @@
 
 # rbs_inline: enabled
 
+require "net/http"
 require "uri"
 
 module Xlsxrb
   module Adapters
     module Caxlsx
+      # HTTP header fetch helpers for remote images.
+      module UriUtils
+        class << self
+          #: (URI::Generic uri, ?Integer redirect_limit) -> untyped
+          def fetch_headers(uri, redirect_limit = 5)
+            redirect_count = 0
+            use_get = false
+
+            while redirect_count < redirect_limit
+              case (response = fetch_headers_request(uri, use_get: use_get))
+              when Net::HTTPSuccess
+                return response
+              when Net::HTTPMethodNotAllowed, Net::HTTPNotImplemented
+                fail_response(response) if use_get
+                use_get = true
+                next
+              when Net::HTTPRedirection
+                uri = follow_redirect(uri, response)
+                redirect_count += 1
+              else
+                fail_response(response)
+              end
+            end
+
+            raise ArgumentError, "Too many redirects (exceeded #{redirect_limit})"
+          end
+
+          private
+
+          #: (URI::Generic uri, ?use_get: bool) -> untyped
+          def fetch_headers_request(uri, use_get: false)
+            Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https") do |http|
+              path = build_path(uri)
+              if use_get
+                http.request_get(path) { |response| break(response) }
+              else
+                http.head(path)
+              end
+            end
+          end
+
+          #: (URI::Generic uri) -> String
+          def build_path(uri)
+            "#{uri.path.to_s.empty? ? "/" : uri.path}#{"?#{uri.query}" if uri.query}"
+          end
+
+          #: (URI::Generic original_uri, untyped response) -> URI::Generic
+          def follow_redirect(original_uri, response)
+            location = response["location"]
+            raise ArgumentError, "Redirect response missing Location header" if location.nil? || location.empty?
+
+            if location.start_with?("http://", "https://")
+              URI.parse(location)
+            else
+              URI.join(original_uri, location)
+            end
+          end
+
+          #: (untyped response) -> bot
+          def fail_response(response)
+            raise ArgumentError, "Failed to fetch resource: #{response.code} #{response.message}"
+          end
+        end
+      end
+
       # Mime type utility functions for images.
       module MimeTypeUtils
         EXTENSION_MAP = {
@@ -22,15 +88,45 @@ module Xlsxrb
           #: (String filepath) -> String
           def get_mime_type(filepath)
             ext = File.extname(filepath).downcase
-            EXTENSION_MAP[ext] || "application/octet-stream"
+            mime = EXTENSION_MAP[ext]
+            return "application/octet-stream" unless mime && File.exist?(filepath) && valid_image_file?(filepath, ext)
+
+            mime
           end
 
           # @param uri_str [String]
           # @return [String]
           #: (String uri_str) -> String
           def get_mime_type_from_uri(uri_str)
-            ext = File.extname(URI.parse(uri_str).path).downcase
-            EXTENSION_MAP[ext] || "image/jpeg"
+            uri = URI.parse(uri_str)
+            raise URI::InvalidURIError, "Only HTTP/HTTPS URIs are supported" unless uri.is_a?(URI::HTTP) || uri.is_a?(URI::HTTPS)
+
+            response = UriUtils.fetch_headers(uri)
+            mime_type = response["content-type"].to_s.split(";").first.to_s.strip
+            raise ArgumentError, "Unable to determine MIME type from response" if mime_type.empty?
+
+            mime_type
+          end
+
+          private
+
+          #: (String file_path, String extension) -> bool
+          def valid_image_file?(file_path, extension)
+            header = File.binread(file_path, 10)
+            return false if header.nil?
+
+            case extension
+            when ".jpg", ".jpeg"
+              header.bytesize >= 3 && header.byteslice(0, 3).bytes == [0xFF, 0xD8, 0xFF]
+            when ".png"
+              header.bytesize >= 8 && header.byteslice(0, 8).bytes == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+            when ".gif"
+              header.bytesize >= 3 && header.byteslice(0, 3) == "GIF"
+            else
+              false
+            end
+          rescue StandardError
+            false
           end
         end
       end
@@ -210,10 +306,10 @@ module Xlsxrb
         end
 
         # @param col [Integer, String, Cell, Array[Integer]]
-        # @param row [Integer]
+        # @param row [Integer, nil]
         # @return [void]
-        #: (Integer | String | Cell | Array[Integer] col, ?Integer row) -> void
-        def coord(col, row = 0)
+        #: (Integer | String | Cell | Array[Integer] col, ?Integer? row) -> void
+        def coord(col, row = nil)
           coordinates = parse_coord_args(col, row)
           self.col = coordinates[0]
           self.row = coordinates[1]
@@ -232,10 +328,10 @@ module Xlsxrb
         private
 
         # @param x [Integer, String, Cell, Array[Integer]]
-        # @param y [Integer]
-        # @return [Array[Integer]]
-        #: (Integer | String | Cell | Array[Integer] x, ?Integer y) -> Array[Integer]
-        def parse_coord_args(x, y = 0)
+        # @param y [Integer, nil]
+        # @return [Array[untyped]]
+        #: (Integer | String | Cell | Array[Integer] x, ?Integer? y) -> Array[untyped]
+        def parse_coord_args(x, y = nil)
           case x
           when String
             x, y = *Caxlsx.name_to_indices(x)
@@ -244,7 +340,7 @@ module Xlsxrb
           when Array
             x, y = *x
           end
-          [x.to_i, y.to_i]
+          [x, y]
         end
       end
 
@@ -283,15 +379,17 @@ module Xlsxrb
         #: (OneCellAnchor | TwoCellAnchor anchor, ?Hash[Symbol, untyped] options) ?{ (Pic) -> void } -> void
         def initialize(anchor, options = {})
           @anchor = anchor
-          @picture_locking = PictureLocking.new(options)
-          @name = ""
-          @remote = options[:remote] ? true : false
-          @image_src = nil
-          @descr = ""
           @hyperlink = nil
-          @opacity = nil
+          @anchor.drawing.worksheet.workbook.images << self
+          @remote = options[:remote]
+          @image_src = nil
+          @name = ""
+          @descr = ""
           parse_options(options)
+          start_at(*options[:start_at]) if options[:start_at]
           yield self if block_given?
+          @picture_locking = PictureLocking.new(options)
+          @opacity = (options[:opacity] * 100_000).round if options[:opacity]
         end
 
         # @param v [String]
@@ -316,6 +414,7 @@ module Xlsxrb
         def image_src=(v)
           Caxlsx.validate_string(v)
           if remote?
+            RegexValidator.validate("Pic.image_src", /\A#{Caxlsx.uri_parser.make_regexp}\z/, v)
             RestrictionValidator.validate("Pic.image_src", ALLOWED_MIME_TYPES, MimeTypeUtils.get_mime_type_from_uri(v))
           else
             RestrictionValidator.validate("Pic.image_src", ALLOWED_MIME_TYPES, MimeTypeUtils.get_mime_type(v))
@@ -515,6 +614,7 @@ module Xlsxrb
         # @param options [Hash{Symbol => untyped}]
         #: (TwoCellAnchor anchor, Class chart_type, Hash[Symbol, untyped] options) -> void
         def initialize(anchor, chart_type, options)
+          DataTypeValidator.validate("Drawing.chart_type", Chart, chart_type)
           @anchor = anchor
           @chart = chart_type.new(self, options)
         end
@@ -581,10 +681,10 @@ module Xlsxrb
         end
 
         # @param x [Integer, String, Cell, Array[Integer]]
-        # @param y [Integer]
+        # @param y [Integer, nil]
         # @return [void]
-        #: (Integer | String | Cell | Array[Integer] x, ?Integer y) -> void
-        def start_at(x, y = 0)
+        #: (Integer | String | Cell | Array[Integer] x, ?Integer? y) -> void
+        def start_at(x, y = nil)
           from.coord(x, y)
         end
 
@@ -670,7 +770,7 @@ module Xlsxrb
         # @return [void]
         #: (Integer | String | Cell | Array[Integer] x, ?Integer? y) -> void
         def start_at(x, y = nil)
-          from.coord(x, y || 0)
+          from.coord(x, y)
         end
 
         # @param x [Integer, String, Cell, Array[Integer]]
@@ -678,7 +778,7 @@ module Xlsxrb
         # @return [void]
         #: (Integer | String | Cell | Array[Integer] x, ?Integer? y) -> void
         def end_at(x, y = nil)
-          to.coord(x, y || 0)
+          to.coord(x, y)
         end
 
         # @param chart_type [Class]

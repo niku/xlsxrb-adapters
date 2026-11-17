@@ -13,9 +13,10 @@ module Xlsxrb
       class Font
         include OptionsParser
         include SerializedAttributes
+        include Accessors
 
-        attr_reader :name #: String
-        attr_reader :sz #: Integer | Float
+        attr_reader :name #: String?
+        attr_reader :sz #: (Integer | Float)?
         attr_reader :family #: Integer?
         attr_reader :b #: bool?
         attr_reader :i #: bool?
@@ -34,143 +35,133 @@ module Xlsxrb
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
-          @name = "Arial"
-          @sz = 11
-          @family = 1
+          @name = nil
+          @sz = nil
+          @family = nil
+          @b = nil
+          @i = nil
+          @u = nil
+          @strike = nil
+          @outline = nil
+          @shadow = nil
+          @condense = nil
+          @extend = nil
+          @color = nil
+          @charset = nil
+          @scheme = nil
+          @vertAlign = nil
           parse_options options
         end
 
         #: (untyped v) -> void
         def name=(v)
-          return if v.nil?
-
           Caxlsx.validate_string(v)
-          @name = v.to_s
+          @name = v
         end
 
         #: (untyped v) -> void
         def sz=(v)
-          return if v.nil?
-
-          Caxlsx.validate_unsigned_numeric(v)
+          Caxlsx.validate_unsigned_int(v)
           @sz = v
         end
 
         #: (untyped v) -> void
         def family=(v)
-          return if v.nil?
-
-          Caxlsx.validate_family(v)
-          @family = v.to_i
+          Caxlsx.validate_unsigned_int(v)
+          @family = v
         end
 
         #: (untyped v) -> void
         def b=(v)
-          return if v.nil?
-
           Caxlsx.validate_boolean(v)
           @b = v
         end
 
         #: (untyped v) -> void
         def i=(v)
-          return if v.nil?
-
           Caxlsx.validate_boolean(v)
           @i = v
         end
 
         #: (untyped v) -> void
         def u=(v)
-          return if v.nil?
-
-          v = :single if [true, 1, true, "true"].include?(v)
+          v = :single if [true, 1, :true, "true"].include?(v) # rubocop:disable Lint/BooleanSymbol
+          v = :none if [false, 0, :false, "false"].include?(v) # rubocop:disable Lint/BooleanSymbol
           Caxlsx.validate_cell_u(v)
-          @u = v.to_sym
+          @u = v
         end
 
         #: (untyped v) -> void
         def strike=(v)
-          return if v.nil?
-
           Caxlsx.validate_boolean(v)
           @strike = v
         end
 
         #: (untyped v) -> void
         def outline=(v)
-          return if v.nil?
-
           Caxlsx.validate_boolean(v)
           @outline = v
         end
 
         #: (untyped v) -> void
         def shadow=(v)
-          return if v.nil?
-
           Caxlsx.validate_boolean(v)
           @shadow = v
         end
 
         #: (untyped v) -> void
         def condense=(v)
-          return if v.nil?
-
           Caxlsx.validate_boolean(v)
           @condense = v
         end
 
         #: (untyped v) -> void
         def extend=(v)
-          return if v.nil?
-
           Caxlsx.validate_boolean(v)
           @extend = v
         end
 
         #: (untyped v) -> void
         def color=(v)
-          @color = Color.from(v)
+          DataTypeValidator.validate "Font.color", Color, v
+          @color = v
         end
 
         #: (untyped v) -> void
         def charset=(v)
-          return if v.nil?
-
           Caxlsx.validate_unsigned_int(v)
-          @charset = v.to_i
+          @charset = v
         end
 
         #: (untyped v) -> void
         def scheme=(v)
-          return if v.nil?
-
           RestrictionValidator.validate :font_scheme, %i[none major minor], v
-          @scheme = v.to_sym
+          @scheme = v
         end
 
         #: (untyped v) -> void
         def vertAlign=(v)
-          return if v.nil?
-
           RestrictionValidator.validate :vertAlign, %i[superscript subscript baseline], v
-          @vertAlign = v.to_sym
+          @vertAlign = v
         end
         alias vert_align= vertAlign=
 
         #: (?String str) -> String
         def to_xml_string(str = +"")
           str << "<font>"
-          str << %(<sz val="#{@sz}"/>)
-          str << %(<name val="#{Caxlsx.coder.encode(@name)}"/>)
-          str << %(<family val="#{@family}"/>) if @family
           str << "<b/>" if @b
           str << "<i/>" if @i
           str << "<strike/>" if @strike
+          str << "<outline/>" if @outline
+          str << "<shadow/>" if @shadow
+          str << "<condense/>" if @condense
+          str << "<extend/>" if @extend
           str << %(<u val="#{@u}"/>) if @u
           str << %(<vertAlign val="#{@vertAlign}"/>) if @vertAlign
+          str << %(<sz val="#{@sz}"/>) if @sz
           str << @color.to_xml_string if @color
+          str << %(<name val="#{Caxlsx.coder.encode(@name)}"/>) if @name
+          str << %(<family val="#{@family}"/>) if @family
           str << %(<charset val="#{@charset}"/>) if @charset
           str << %(<scheme val="#{@scheme}"/>) if @scheme
           str << "</font>"
@@ -213,17 +204,19 @@ module Xlsxrb
         #: (untyped v) -> void
         def patternType=(v)
           Caxlsx.validate_pattern_type(v)
-          @patternType = v.to_sym
+          @patternType = v
         end
 
         #: (untyped v) -> void
         def fgColor=(v)
-          @fgColor = Color.from(v)
+          DataTypeValidator.validate "PatternFill.fgColor", Color, v
+          @fgColor = v
         end
 
         #: (untyped v) -> void
         def bgColor=(v)
-          @bgColor = Color.from(v)
+          DataTypeValidator.validate "PatternFill.bgColor", Color, v
+          @bgColor = v
         end
 
         #: (?String str) -> String
@@ -246,22 +239,15 @@ module Xlsxrb
 
       # GradientStop definition
       class GradientStop
-        include OptionsParser
-
         attr_reader :position #: Float
-        attr_reader :color #: Color?
+        attr_reader :color #: Color
 
-        # @param color_or_options [Color, Hash[Symbol, untyped], nil]
-        # @param position [Float, nil]
-        #: (?Color | Hash[Symbol, untyped] | nil color_or_options, ?Float? position) -> void
-        def initialize(color_or_options = nil, position = nil)
-          if color_or_options.is_a?(Hash)
-            @position = 0.0
-            parse_options color_or_options
-          else
-            self.color = color_or_options if color_or_options
-            self.position = position if position
-          end
+        # @param color [Color]
+        # @param position [Float]
+        #: (Color color, Float position) -> void
+        def initialize(color, position)
+          self.color = color
+          self.position = position
         end
 
         #: (Color v) -> Color
@@ -280,7 +266,7 @@ module Xlsxrb
         #: (?String str) -> String
         def to_xml_string(str = +"")
           str << '<stop position="' << position.to_s << '">'
-          color&.to_xml_string(str)
+          color.to_xml_string(str)
           str << "</stop>"
         end
       end
@@ -288,28 +274,85 @@ module Xlsxrb
       # GradientFill definition
       class GradientFill
         include OptionsParser
+        include SerializedAttributes
 
-        attr_accessor :type #: Symbol
-        attr_accessor :degree #: Float?
-        attr_accessor :stop #: SimpleTypedList
+        serializable_attributes :type, :degree, :left, :right, :top, :bottom
+
+        attr_reader :type #: Symbol
+        attr_reader :degree #: Float?
+        attr_reader :left #: Float?
+        attr_reader :right #: Float?
+        attr_reader :top #: Float?
+        attr_reader :bottom #: Float?
+        attr_reader :stop #: SimpleTypedList
 
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
           @type = :linear
+          @degree = nil
+          @left = nil
+          @right = nil
+          @top = nil
+          @bottom = nil
+          parse_options({ type: :linear }.merge(options))
           @stop = SimpleTypedList.new(GradientStop)
-          parse_options options
+        end
+
+        #: (untyped v) -> Symbol
+        def type=(v)
+          Caxlsx.validate_gradient_type(v)
+          @type = v
+        end
+
+        #: (untyped v) -> Float
+        def degree=(v)
+          DataTypeValidator.validate "GradientFill.degree", Float, v, ->(arg) { arg >= 0.0 }
+          @degree = v
+        end
+
+        #: (untyped v) -> Float
+        def left=(v)
+          validate_format_percentage "GradientFill.left", v
+          @left = v
+        end
+
+        #: (untyped v) -> Float
+        def right=(v)
+          validate_format_percentage "GradientFill.right", v
+          @right = v
+        end
+
+        #: (untyped v) -> Float
+        def top=(v)
+          validate_format_percentage "GradientFill.top", v
+          @top = v
+        end
+
+        #: (untyped v) -> Float
+        def bottom=(v)
+          validate_format_percentage "GradientFill.bottom", v
+          @bottom = v
         end
 
         #: (?String str) -> String
         def to_xml_string(str = +"")
-          str << %(<gradientFill type="#{@type}">)
+          str << "<gradientFill "
+          serialized_attributes(str)
+          str << ">"
+          @stop.each { |s| s.to_xml_string(str) }
           str << "</gradientFill>"
-          str
         end
 
         #: () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash
           { pattern: "solid" }
+        end
+
+        private
+
+        #: (String name, untyped value) -> void
+        def validate_format_percentage(name, value)
+          DataTypeValidator.validate name, Float, value, ->(arg) { arg.between?(0.0, 1.0) }
         end
       end
 
@@ -320,7 +363,14 @@ module Xlsxrb
         # @param fill_type [PatternFill, GradientFill]
         #: (PatternFill | GradientFill fill_type) -> void
         def initialize(fill_type)
+          DataTypeValidator.validate "Fill.fill_type", [PatternFill, GradientFill], fill_type
           @fill_type = fill_type
+        end
+
+        #: (PatternFill | GradientFill v) -> (PatternFill | GradientFill)
+        def fill_type=(v)
+          DataTypeValidator.validate "Fill.fill_type", [PatternFill, GradientFill], v
+          @fill_type = v
         end
 
         #: (?String str) -> String
@@ -341,14 +391,14 @@ module Xlsxrb
       class BorderPr
         include OptionsParser
 
-        attr_reader :name #: Symbol
+        attr_reader :name #: Symbol?
         attr_reader :style #: Symbol?
         attr_reader :color #: Color?
 
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
-          @name = :left
+          @name = nil
           @style = nil
           @color = nil
           parse_options options
@@ -356,17 +406,20 @@ module Xlsxrb
 
         #: (untyped v) -> void
         def name=(v)
-          @name = v.to_sym
+          RestrictionValidator.validate "BorderPr.name", %i[start end left right top bottom diagonal vertical horizontal], v
+          @name = v
         end
 
         #: (untyped v) -> void
         def style=(v)
-          @style = v&.to_sym
+          RestrictionValidator.validate "BorderPr.style", %i[none thin medium dashed dotted thick double hair mediumDashed dashDot mediumDashDot dashDotDot mediumDashDotDot slantDashDot], v
+          @style = v
         end
 
         #: (untyped v) -> void
         def color=(v)
-          @color = Color.from(v)
+          DataTypeValidator.validate "BorderPr.color", Color, v
+          @color = v
         end
 
         #: (?String str) -> String
@@ -385,37 +438,58 @@ module Xlsxrb
 
       # Border definition
       class Border
+        include OptionsParser
+
         EDGES = %i[left right top bottom].freeze
+        EDGE_ORDER = %i[start end left right top bottom diagonal vertical horizontal].freeze
 
         attr_reader :prs #: SimpleTypedList
-        attr_accessor :diagonalUp #: bool?
-        attr_accessor :diagonalDown #: bool?
-        attr_accessor :outline #: bool?
+        attr_reader :diagonal_up #: bool?
+        attr_reader :diagonal_down #: bool?
+        attr_reader :outline #: bool?
+        alias diagonalUp diagonal_up
+        alias diagonalDown diagonal_down
 
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
           @prs = SimpleTypedList.new(BorderPr)
-          @diagonalUp = nil
-          @diagonalDown = nil
+          @diagonal_up = nil
+          @diagonal_down = nil
           @outline = nil
-          EDGES.each do |edge|
-            @prs << BorderPr.new(name: edge)
-          end
-          options.each do |k, v|
-            setter = :"#{k}="
-            send(setter, v) if respond_to?(setter)
-          end
+          parse_options options
+        end
+
+        #: (untyped v) -> bool
+        def diagonal_up=(v)
+          Caxlsx.validate_boolean(v)
+          @diagonal_up = v
+        end
+        alias diagonalUp= diagonal_up=
+
+        #: (untyped v) -> bool
+        def diagonal_down=(v)
+          Caxlsx.validate_boolean(v)
+          @diagonal_down = v
+        end
+        alias diagonalDown= diagonal_down=
+
+        #: (untyped v) -> bool
+        def outline=(v)
+          Caxlsx.validate_boolean(v)
+          @outline = v
         end
 
         #: (?String str) -> String
         def to_xml_string(str = +"")
           attrs = +""
-          attrs << ' diagonalUp="1"' if @diagonalUp
-          attrs << ' diagonalDown="1"' if @diagonalDown
-          attrs << ' outline="1"' if @outline
+          attrs << %( diagonalUp="#{Caxlsx.booleanize(@diagonal_up)}") unless @diagonal_up.nil?
+          attrs << %( diagonalDown="#{Caxlsx.booleanize(@diagonal_down)}") unless @diagonal_down.nil?
+          attrs << %( outline="#{Caxlsx.booleanize(@outline)}") unless @outline.nil?
           str << "<border#{attrs}>"
-          @prs.each { |pr| pr.to_xml_string(str) }
+          EDGE_ORDER.each do |edge|
+            @prs.select { |pr| pr.name == edge }.each { |pr| pr.to_xml_string(str) }
+          end
           str << "</border>"
           str
         end
@@ -431,8 +505,8 @@ module Xlsxrb
               color: pr.color&.rgb
             }.compact
           end
-          res[:diagonal_up] = true if @diagonalUp
-          res[:diagonal_down] = true if @diagonalDown
+          res[:diagonal_up] = true if @diagonal_up
+          res[:diagonal_down] = true if @diagonal_down
           res
         end
       end
@@ -440,9 +514,10 @@ module Xlsxrb
       # Number format definition
       class NumFmt
         include OptionsParser
+        include Accessors
 
-        attr_accessor :numFmtId #: Integer
-        attr_accessor :formatCode #: String
+        unsigned_int_attr_accessor :numFmtId
+        string_attr_accessor :formatCode
 
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
@@ -461,40 +536,62 @@ module Xlsxrb
       # Cell alignment definition
       class CellAlignment
         include OptionsParser
+        include Accessors
 
         attr_reader :horizontal #: Symbol?
         attr_reader :vertical #: Symbol?
-        attr_accessor :textRotation #: Integer?
-        attr_accessor :wrapText #: bool?
-        attr_accessor :indent #: Integer?
-        attr_accessor :relativeIndent #: Integer?
-        attr_accessor :justifyLastLine #: bool?
-        attr_accessor :shrinkToFit #: bool?
-        attr_accessor :readingOrder #: Integer?
 
-        alias wrap_text wrapText
-        alias wrap_text= wrapText=
-        alias shrink_to_fit shrinkToFit
-        alias shrink_to_fit= shrinkToFit=
-        alias text_rotation textRotation
-        alias text_rotation= textRotation=
+        unsigned_int_attr_accessor :text_rotation, :indent, :reading_order
+        int_attr_accessor :relative_indent
+        boolean_attr_accessor :wrap_text, :justify_last_line, :shrink_to_fit
+
+        # @rbs!
+        #   attr_accessor wrap_text: bool?
+        #   attr_accessor justify_last_line: bool?
+        #   attr_accessor shrink_to_fit: bool?
+        #   attr_accessor text_rotation: Integer?
+        #   attr_accessor indent: Integer?
+        #   attr_accessor reading_order: Integer?
+        #   attr_accessor relative_indent: Integer?
+
+        alias wrapText wrap_text
+        alias wrapText= wrap_text=
+        alias shrinkToFit shrink_to_fit
+        alias shrinkToFit= shrink_to_fit=
+        alias textRotation text_rotation
+        alias textRotation= text_rotation=
+        alias relativeIndent relative_indent
+        alias relativeIndent= relative_indent=
+        alias justifyLastLine justify_last_line
+        alias justifyLastLine= justify_last_line=
+        alias readingOrder reading_order
+        alias readingOrder= reading_order=
 
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
+          @horizontal = nil
+          @vertical = nil
+          @text_rotation = nil
+          @wrap_text = nil
+          @indent = nil
+          @relative_indent = nil
+          @justify_last_line = nil
+          @shrink_to_fit = nil
+          @reading_order = nil
           parse_options options
         end
 
         #: (untyped v) -> void
         def horizontal=(v)
           Caxlsx.validate_horizontal_alignment(v)
-          @horizontal = v.to_sym
+          @horizontal = v
         end
 
         #: (untyped v) -> void
         def vertical=(v)
           Caxlsx.validate_vertical_alignment(v)
-          @vertical = v.to_sym
+          @vertical = v
         end
 
         #: (?String str) -> String
@@ -502,10 +599,13 @@ module Xlsxrb
           attrs = +""
           attrs << %( horizontal="#{@horizontal}") if @horizontal
           attrs << %( vertical="#{@vertical}") if @vertical
-          attrs << %( textRotation="#{@textRotation}") if @textRotation
-          attrs << ' wrapText="1"' if @wrapText
+          attrs << %( textRotation="#{@text_rotation}") if @text_rotation
+          attrs << %( wrapText="#{Caxlsx.booleanize(@wrap_text)}") unless @wrap_text.nil?
           attrs << %( indent="#{@indent}") if @indent
-          attrs << ' shrinkToFit="1"' if @shrinkToFit
+          attrs << %( relativeIndent="#{@relative_indent}") if @relative_indent
+          attrs << %( justifyLastLine="#{Caxlsx.booleanize(@justify_last_line)}") unless @justify_last_line.nil?
+          attrs << %( shrinkToFit="#{Caxlsx.booleanize(@shrink_to_fit)}") unless @shrink_to_fit.nil?
+          attrs << %( readingOrder="#{@reading_order}") if @reading_order
           str << "<alignment#{attrs}/>"
           str
         end
@@ -515,10 +615,10 @@ module Xlsxrb
           {
             horizontal: @horizontal,
             vertical: @vertical,
-            text_rotation: @textRotation,
-            wrap_text: @wrapText,
+            text_rotation: @text_rotation,
+            wrap_text: @wrap_text,
             indent: @indent,
-            shrink_to_fit: @shrinkToFit
+            shrink_to_fit: @shrink_to_fit
           }.compact
         end
       end
@@ -526,9 +626,9 @@ module Xlsxrb
       # Cell protection definition
       class CellProtection
         include OptionsParser
+        include Accessors
 
-        attr_accessor :hidden #: bool?
-        attr_accessor :locked #: bool?
+        boolean_attr_accessor :hidden, :locked
 
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
@@ -541,8 +641,8 @@ module Xlsxrb
         #: (?String str) -> String
         def to_xml_string(str = +"")
           attrs = +""
-          attrs << %( hidden="#{@hidden ? 1 : 0}") unless @hidden.nil?
-          attrs << %( locked="#{@locked ? 1 : 0}") unless @locked.nil?
+          attrs << %( hidden="#{Caxlsx.booleanize(@hidden)}") unless @hidden.nil?
+          attrs << %( locked="#{Caxlsx.booleanize(@locked)}") unless @locked.nil?
           str << "<protection#{attrs}/>"
           str
         end
@@ -559,22 +659,29 @@ module Xlsxrb
       # Formatting record (Xf)
       class Xf
         include OptionsParser
+        include Accessors
 
-        attr_accessor :numFmtId #: Integer
-        attr_accessor :fontId #: Integer
-        attr_accessor :fillId #: Integer
-        attr_accessor :borderId #: Integer
-        attr_accessor :xfId #: Integer
-        attr_accessor :quotePrefix #: bool?
-        attr_accessor :pivotButton #: bool?
-        attr_accessor :applyNumberFormat #: bool?
-        attr_accessor :applyFont #: bool?
-        attr_accessor :applyFill #: bool?
-        attr_accessor :applyBorder #: bool?
-        attr_accessor :applyAlignment #: bool?
-        attr_accessor :applyProtection #: bool?
-        attr_accessor :alignment #: CellAlignment?
-        attr_accessor :protection #: CellProtection?
+        unsigned_int_attr_accessor :numFmtId, :fontId, :fillId, :borderId, :xfId
+        boolean_attr_accessor :quotePrefix, :pivotButton, :applyNumberFormat,
+                              :applyFont, :applyFill, :applyBorder, :applyAlignment,
+                              :applyProtection
+        attr_reader :alignment #: CellAlignment?
+        attr_reader :protection #: CellProtection?
+
+        # @rbs!
+        #   attr_accessor numFmtId: Integer?
+        #   attr_accessor fontId: Integer?
+        #   attr_accessor fillId: Integer?
+        #   attr_accessor borderId: Integer?
+        #   attr_accessor xfId: Integer?
+        #   attr_accessor quotePrefix: bool?
+        #   attr_accessor pivotButton: bool?
+        #   attr_accessor applyNumberFormat: bool?
+        #   attr_accessor applyFont: bool?
+        #   attr_accessor applyFill: bool?
+        #   attr_accessor applyBorder: bool?
+        #   attr_accessor applyAlignment: bool?
+        #   attr_accessor applyProtection: bool?
 
         alias quote_prefix quotePrefix
         alias quote_prefix= quotePrefix=
@@ -582,11 +689,11 @@ module Xlsxrb
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
-          @numFmtId = 0
-          @fontId = 0
-          @fillId = 0
-          @borderId = 0
-          @xfId = 0
+          @numFmtId = nil
+          @fontId = nil
+          @fillId = nil
+          @borderId = nil
+          @xfId = nil
           @quotePrefix = nil
           @pivotButton = nil
           @applyNumberFormat = nil
@@ -600,24 +707,47 @@ module Xlsxrb
           parse_options options
         end
 
+        #: (CellAlignment v) -> CellAlignment
+        def alignment=(v)
+          DataTypeValidator.validate "Xf.alignment", CellAlignment, v
+          @alignment = v
+        end
+
+        #: (CellProtection v) -> CellProtection
+        def protection=(v)
+          DataTypeValidator.validate "Xf.protection", CellProtection, v
+          @protection = v
+        end
+
         #: (?String str) -> String
         def to_xml_string(str = +"")
-          attrs = %(numFmtId="#{@numFmtId}" fontId="#{@fontId}" fillId="#{@fillId}" borderId="#{@borderId}")
-          attrs << %( xfId="#{@xfId}") if @xfId
-          attrs << ' quotePrefix="1"' if @quotePrefix
-          attrs << ' applyNumberFormat="1"' if @applyNumberFormat || @numFmtId.positive?
-          attrs << ' applyFont="1"' if @applyFont || @fontId.positive?
-          attrs << ' applyFill="1"' if @applyFill || @fillId.positive?
-          attrs << ' applyBorder="1"' if @applyBorder || @borderId.positive?
-          attrs << ' applyAlignment="1"' if @applyAlignment || @alignment
-          attrs << ' applyProtection="1"' if @applyProtection || @protection
+          attrs = +""
+          attrs << %( numFmtId="#{@numFmtId}") unless @numFmtId.nil?
+          attrs << %( fontId="#{@fontId}") unless @fontId.nil?
+          attrs << %( fillId="#{@fillId}") unless @fillId.nil?
+          attrs << %( borderId="#{@borderId}") unless @borderId.nil?
+          attrs << %( xfId="#{@xfId}") unless @xfId.nil?
+          attrs << %( quotePrefix="#{Caxlsx.booleanize(@quotePrefix)}") unless @quotePrefix.nil?
+          attrs << %( pivotButton="#{Caxlsx.booleanize(@pivotButton)}") unless @pivotButton.nil?
+          if !@applyNumberFormat.nil? || @numFmtId&.positive?
+            attrs << %( applyNumberFormat="#{@applyNumberFormat.nil? ? 1 : Caxlsx.booleanize(@applyNumberFormat)}")
+          end
+          attrs << %( applyFont="#{@applyFont.nil? ? 1 : Caxlsx.booleanize(@applyFont)}") if !@applyFont.nil? || @fontId&.positive?
+          attrs << %( applyFill="#{@applyFill.nil? ? 1 : Caxlsx.booleanize(@applyFill)}") if !@applyFill.nil? || @fillId&.positive?
+          if !@applyBorder.nil? || @borderId&.positive?
+            attrs << %( applyBorder="#{@applyBorder.nil? ? 1 : Caxlsx.booleanize(@applyBorder)}")
+          end
+          attrs << %( applyAlignment="#{@applyAlignment.nil? ? 1 : Caxlsx.booleanize(@applyAlignment)}") if !@applyAlignment.nil? || @alignment
+          if !@applyProtection.nil? || @protection
+            attrs << %( applyProtection="#{@applyProtection.nil? ? 1 : Caxlsx.booleanize(@applyProtection)}")
+          end
           if @alignment || @protection
-            str << "<xf #{attrs}>"
+            str << "<xf#{attrs}>"
             @alignment&.to_xml_string(str)
             @protection&.to_xml_string(str)
             str << "</xf>"
           else
-            str << "<xf #{attrs}/>"
+            str << "<xf#{attrs}/>"
           end
           str
         end
@@ -625,11 +755,11 @@ module Xlsxrb
         #: () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash
           res = {
-            num_fmt_id: @numFmtId,
-            font_id: @fontId,
-            fill_id: @fillId,
-            border_id: @borderId,
-            xf_id: @xfId
+            num_fmt_id: @numFmtId || 0,
+            font_id: @fontId || 0,
+            fill_id: @fillId || 0,
+            border_id: @borderId || 0,
+            xf_id: @xfId || 0
           }
           res[:alignment] = @alignment.to_xlsxrb_hash if @alignment
           res[:protection] = @protection.to_xlsxrb_hash if @protection
@@ -641,19 +771,17 @@ module Xlsxrb
       # Named cell style definition
       class CellStyle
         include OptionsParser
+        include Accessors
 
-        attr_accessor :name #: String
-        attr_accessor :xfId #: Integer
-        attr_accessor :builtinId #: Integer?
-        attr_accessor :iLevel #: Integer?
-        attr_accessor :hidden #: bool?
-        attr_accessor :customBuiltin #: bool?
+        string_attr_accessor :name
+        unsigned_int_attr_accessor :xfId, :builtinId, :iLevel
+        boolean_attr_accessor :hidden, :customBuiltin
 
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
-          @name = "Normal"
-          @xfId = 0
+          @name = nil
+          @xfId = nil
           @builtinId = nil
           @iLevel = nil
           @hidden = nil
@@ -663,9 +791,14 @@ module Xlsxrb
 
         #: (?String str) -> String
         def to_xml_string(str = +"")
-          attrs = %(name="#{Caxlsx.coder.encode(@name)}" xfId="#{@xfId}")
-          attrs += %( builtinId="#{@builtinId}") if @builtinId
-          str << "<cellStyle #{attrs}/>"
+          attrs = +""
+          attrs << %( name="#{Caxlsx.coder.encode(@name)}") unless @name.nil?
+          attrs << %( xfId="#{@xfId}") unless @xfId.nil?
+          attrs << %( builtinId="#{@builtinId}") unless @builtinId.nil?
+          attrs << %( iLevel="#{@iLevel}") unless @iLevel.nil?
+          attrs << %( hidden="#{Caxlsx.booleanize(@hidden)}") unless @hidden.nil?
+          attrs << %( customBuiltin="#{Caxlsx.booleanize(@customBuiltin)}") unless @customBuiltin.nil?
+          str << "<cellStyle#{attrs}/>"
           str
         end
       end
@@ -674,12 +807,12 @@ module Xlsxrb
       class Dxf
         include OptionsParser
 
-        attr_accessor :font #: Font?
-        attr_accessor :fill #: Fill?
-        attr_accessor :border #: Border?
-        attr_accessor :numFmt #: NumFmt?
-        attr_accessor :alignment #: CellAlignment?
-        attr_accessor :protection #: CellProtection?
+        attr_reader :font #: Font?
+        attr_reader :fill #: Fill?
+        attr_reader :border #: Border?
+        attr_reader :numFmt #: NumFmt?
+        attr_reader :alignment #: CellAlignment?
+        attr_reader :protection #: CellProtection?
 
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
@@ -693,14 +826,50 @@ module Xlsxrb
           parse_options options
         end
 
+        #: (CellAlignment v) -> CellAlignment
+        def alignment=(v)
+          DataTypeValidator.validate "Dxf.alignment", CellAlignment, v
+          @alignment = v
+        end
+
+        #: (CellProtection v) -> CellProtection
+        def protection=(v)
+          DataTypeValidator.validate "Dxf.protection", CellProtection, v
+          @protection = v
+        end
+
+        #: (NumFmt v) -> NumFmt
+        def numFmt=(v)
+          DataTypeValidator.validate "Dxf.numFmt", NumFmt, v
+          @numFmt = v
+        end
+
+        #: (Font v) -> Font
+        def font=(v)
+          DataTypeValidator.validate "Dxf.font", Font, v
+          @font = v
+        end
+
+        #: (Fill v) -> Fill
+        def fill=(v)
+          DataTypeValidator.validate "Dxf.fill", Fill, v
+          @fill = v
+        end
+
+        #: (Border v) -> Border
+        def border=(v)
+          DataTypeValidator.validate "Dxf.border", Border, v
+          @border = v
+        end
+
         #: (?String str) -> String
         def to_xml_string(str = +"")
           str << "<dxf>"
           @font&.to_xml_string(str)
           @numFmt&.to_xml_string(str)
           @fill&.to_xml_string(str)
-          @border&.to_xml_string(str)
           @alignment&.to_xml_string(str)
+          @border&.to_xml_string(str)
           @protection&.to_xml_string(str)
           str << "</dxf>"
           str
@@ -720,41 +889,72 @@ module Xlsxrb
       # Table style element
       class TableStyleElement
         include OptionsParser
+        include SerializedAttributes
+        include Accessors
 
-        attr_accessor :type #: Symbol
-        attr_accessor :size #: Integer
-        attr_accessor :dxfId #: Integer
+        serializable_attributes :type, :size, :dxfId
+
+        attr_reader :type #: Symbol?
+
+        unsigned_int_attr_accessor :size, :dxfId
 
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
-          @type = :wholeTable
-          @size = 1
-          @dxfId = 0
+          @type = nil
+          @size = nil
+          @dxfId = nil
           parse_options options
+        end
+
+        #: (untyped v) -> Symbol
+        def type=(v)
+          Caxlsx.validate_table_element_type(v)
+          @type = v
+        end
+
+        #: (?String str) -> String
+        def to_xml_string(str = +"")
+          serialized_tag("tableStyleElement", str)
         end
       end
 
       # Table style
-      class TableStyle
+      # @rbs inherits SimpleTypedList
+      class TableStyle < SimpleTypedList
         include OptionsParser
+        include SerializedAttributes
+        include Accessors
 
-        attr_accessor :name #: String
-        attr_accessor :pivot #: bool?
-        attr_accessor :table #: bool?
+        serializable_attributes :name, :pivot, :table
 
-        #: (?Hash[Symbol, untyped] options) -> void
-        def initialize(options = {})
-          @name = ""
+        string_attr_accessor :name
+        boolean_attr_accessor :pivot, :table
+
+        #: (String name, ?Hash[Symbol, untyped] options) -> void
+        def initialize(name, options = {})
+          self.name = name
+          @pivot = nil
+          @table = nil
           parse_options options
+          super(TableStyleElement)
+        end
+
+        #: (?String str) -> String
+        def to_xml_string(str = +"")
+          str << "<tableStyle "
+          serialized_attributes(str, { count: size })
+          str << ">"
+          each { |el| el.to_xml_string(str) }
+          str << "</tableStyle>"
         end
       end
 
       # Table styles container
       class TableStyles < SimpleTypedList
         include OptionsParser
+        include Accessors
 
-        attr_accessor :defaultTableStyle #: String?
-        attr_accessor :defaultPivotStyle #: String?
+        string_attr_accessor :defaultTableStyle, :defaultPivotStyle
 
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
@@ -968,6 +1168,7 @@ module Xlsxrb
           raise ArgumentError, "Type must be one of [:xf, :dxf]" unless %i[xf dxf].include?(options[:type])
 
           if options[:border].is_a?(Hash)
+            options[:border] = options[:border].dup
             if options[:border][:edges] == :all
               options[:border][:edges] = Border::EDGES
             elsif options[:border][:edges]
@@ -992,14 +1193,16 @@ module Xlsxrb
           protection = parse_protection_options(options)
 
           if options[:type] == :dxf
-            dxf = Dxf.new(fill: fill, font: font, numFmt: num_fmt, border: border, alignment: alignment, protection: protection)
+            dxf_opts = { fill: fill, font: font, numFmt: num_fmt, border: border, alignment: alignment, protection: protection }.compact
+            dxf = Dxf.new(dxf_opts)
             dxfs << dxf
           else
-            xf = Xf.new(
+            xf_opts = {
               fillId: fill || 0,
               fontId: font || 0,
               numFmtId: num_fmt || 0,
               borderId: border || 0,
+              xfId: 0,
               alignment: alignment,
               protection: protection,
               applyFill: !fill.nil?,
@@ -1008,7 +1211,8 @@ module Xlsxrb
               applyBorder: !border.nil?,
               applyAlignment: !alignment.nil?,
               applyProtection: !protection.nil?
-            )
+            }.compact
+            xf = Xf.new(xf_opts)
             idx = (cellXfs << xf)
             style_index[idx] = raw_style
             idx
@@ -1023,7 +1227,7 @@ module Xlsxrb
           @quote_prefix_cache ||= {}
           @quote_prefix_cache[base_style_index] ||= begin
             old_xf = cellXfs[base_style_index] || cellXfs.first
-            new_xf = Xf.new(
+            new_xf = Xf.new({
               fillId: old_xf.fillId,
               fontId: old_xf.fontId,
               numFmtId: old_xf.numFmtId,
@@ -1037,7 +1241,7 @@ module Xlsxrb
               applyAlignment: old_xf.applyAlignment,
               applyProtection: old_xf.applyProtection,
               quotePrefix: true
-            )
+            }.compact)
             cellXfs << new_xf
           end
         end
@@ -1062,10 +1266,11 @@ module Xlsxrb
         def parse_font_options(options = {})
           return unless options.keys.intersect?(%i[fg_color sz b i u strike outline shadow charset family font_name])
 
-          base = Caxlsx.instance_values_for(fonts.first).transform_keys(&:to_sym)
-          font = Font.new(base.merge(options))
-          font.color = Color.new(rgb: options[:fg_color]) if options[:fg_color]
-          font.name = options[:font_name] if options[:font_name]
+          base = Caxlsx.instance_values_for(fonts.first).compact.transform_keys(&:to_sym)
+          opts = base.merge(options).compact
+          opts[:color] = Color.new(rgb: options[:fg_color]) if options[:fg_color]
+          opts[:name] = options[:font_name] if options[:font_name]
+          font = Font.new(opts)
           options[:type] == :dxf ? font : (fonts << font)
         end
 
@@ -1077,6 +1282,8 @@ module Xlsxrb
           dxf = options[:type] == :dxf
 
           pattern_options = { patternType: pattern_type }
+          warn "Both `bg_color` and `pattern_bg_color` got defined. To get a solid background without defining it in `patter_type`, use only `bg_color`, otherwise use only `pattern_bg_color` to avoid confusion." if options[:pattern_bg_color] && options[:bg_color]
+
           bg_color = options[:pattern_bg_color] || options[:bg_color]
           fg_color = options[:pattern_fg_color]
 
@@ -1107,33 +1314,53 @@ module Xlsxrb
             return options[:type] == :dxf ? borders[options[:border]].clone : options[:border]
           end
 
+          validate_border_hash = lambda do |val|
+            raise ArgumentError, format(ERR_INVALID_BORDER_OPTIONS, options[:border]) unless val.key?(:style) && val.key?(:color)
+          end
+
           borders_array = []
-          base_border_opts = {}
-          if options[:border].is_a?(Array)
+          if options[:border].nil?
+            base_border_opts = {}
+          elsif options[:border].is_a?(Array)
             borders_array += options[:border]
+            base_border_opts = {}
             options[:border].each do |b_opts|
               base_border_opts = base_border_opts.merge(b_opts) if b_opts[:edges].nil?
             end
-          elsif options[:border].is_a?(Hash)
+          else
             borders_array << options[:border]
             base_border_opts = options[:border]
+            validate_border_hash.call(base_border_opts)
           end
 
-          border = Border.new
           Border::EDGES.each do |edge|
-            edge_opts = options[:"border_#{edge}"] || {}
-            edge_override = borders_array.find do |b_opts|
-              b_opts[:edges]&.include?(edge)
-            end || {}
+            val = options[:"border_#{edge}"]
+            borders_array << val.merge(edges: [edge]) if val
+          end
 
-            combined = base_border_opts.merge(edge_override).merge(edge_opts)
-            next unless combined[:style] || combined[:color]
-
-            pr = border.prs.find { |p| p.name == edge }
-            if pr
-              pr.style = combined[:style] if combined[:style]
-              pr.color = Color.new(rgb: combined[:color]) if combined[:color]
+          border = Border.new(base_border_opts)
+          Border::EDGES.each do |edge|
+            edge_b_opts = base_border_opts
+            skip_edge = true
+            borders_array.each do |b_opts|
+              if b_opts[:edges]&.include?(edge)
+                edge_b_opts = edge_b_opts.merge(b_opts)
+                skip_edge = false
+              end
             end
+            if options[:"border_#{edge}"]
+              edge_b_opts = edge_b_opts.merge(options[:"border_#{edge}"])
+              skip_edge = false
+            end
+            next if skip_edge && base_border_opts[:edges]
+            next if edge_b_opts.empty?
+
+            validate_border_hash.call(edge_b_opts) if base_border_opts.empty?
+            border.prs << BorderPr.new(
+              name: edge,
+              style: edge_b_opts[:style],
+              color: Color.new(rgb: edge_b_opts[:color])
+            )
           end
 
           options[:type] == :dxf ? border : (borders << border)
@@ -1209,11 +1436,7 @@ module Xlsxrb
           @borders << Border.new
           black_border = Border.new
           %i[left right top bottom].each do |edge|
-            pr = black_border.prs.find { |p| p.name == edge }
-            if pr
-              pr.style = :thin
-              pr.color = Color.new(rgb: "FF000000")
-            end
+            black_border.prs << BorderPr.new(name: edge, style: :thin, color: Color.new(rgb: "FF000000"))
           end
           @borders << black_border
           @borders.lock

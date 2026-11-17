@@ -279,13 +279,13 @@ module Xlsxrb
           @use_autowidth = true
           @bold_font_multiplier = BOLD_FONT_MULTIPLIER
           @font_scale_divisor = FONT_SCALE_DIVISOR
-          @use_shared_strings = false
-          @is_reversed = false
+          @use_shared_strings = nil
+          @is_reversed = nil
           @theme = nil
           @views = nil
           @defined_names = nil
           @styled_cells = nil
-          @styles_applied = false
+          @styles_applied = nil
 
           self.escape_formulas = options[:escape_formulas].nil? ? Caxlsx.escape_formulas : options[:escape_formulas]
           self.date1904 = !options[:date1904].nil? && options[:date1904]
@@ -510,7 +510,7 @@ module Xlsxrb
         #: (String cell_def) -> (Cell | Array[Cell] | nil)
         def [](cell_def)
           sheet_name = cell_def.split("!").first if cell_def.include?("!")
-          worksheet = worksheets.find { |s| s.name == sheet_name }
+          worksheet = sheet_name ? sheet_by_name(sheet_name) : nil
           raise ArgumentError, "Unknown Sheet" unless sheet_name && worksheet.is_a?(Worksheet)
 
           worksheet[cell_def.gsub(/.+!/, "")]

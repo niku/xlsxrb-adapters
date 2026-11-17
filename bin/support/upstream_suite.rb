@@ -25,16 +25,16 @@ require "rbconfig"
 module UpstreamSuite
   CONFIG = {
     "simple_xlsx_reader" => { const: %w[SimpleXlsxReader], adapter: "SimpleXlsxReader", features: %w[simple_xlsx_reader],
-                              files: ["test/*_test.rb"], exclude: %w[test/performance_test.rb], shims: %w[pry], preload: %w[zip] },
+                              files: ["test/*_test.rb"], shims: %w[pry], preload: %w[zip] },
     "xlsxtream" => { const: %w[Xlsxtream], adapter: "Xlsxtream", features: %w[xlsxtream],
                      files: ["test/**/*_test.rb"], shims: [] },
     "xsv" => { const: %w[Xsv], adapter: "Xsv", features: %w[xsv], files: ["test/**/*_test.rb"], shims: [], preload: %w[zip] },
     "fast_excel" => { const: %w[FastExcel], adapter: "FastExcel", features: %w[fast_excel],
                       files: ["test/*_test.rb"], shims: %w[simplecov minitest/reporters] },
     "roo" => { const: %w[Roo], adapter: "Roo", features: %w[roo],
-               files: ["test/roo/test_excelx.rb", "test/excelx/**/*.rb", "test/formatters/*.rb"],
+               files: ["test/test_roo.rb", "test/roo/test_base.rb", "test/roo/test_excelx.rb", "test/excelx/**/*.rb", "test/formatters/*.rb"],
                shims: %w[simplecov shoulda minitest/reporters rackup], rackup_stub: true, preload: %w[nokogiri] },
-    "creek" => { const: %w[Creek], adapter: "Creek", features: %w[creek], files: ["spec/*_spec.rb"],
+    "creek" => { const: %w[Creek], adapter: "Creek", features: %w[creek], files: ["spec/**/*_spec.rb"],
                  shims: %w[pry], rspec: true, preload: %w[nokogiri] },
     "caxlsx" => { adapter: "Caxlsx", features: %w[axlsx], mode: :overlay, overlay: "Axlsx", require: "axlsx",
                   files: "bin/support/upstream_allowlist/caxlsx.txt",
@@ -166,6 +166,10 @@ module UpstreamSuite
     mod = Xlsxrb::Adapters.const_get(cfg[:adapter])
     if cfg[:mode] == :overlay
       overlay = Object.const_get(cfg[:overlay])
+      if cfg[:adapter] == "Caxlsx"
+        preserve_overlay_constants(overlay, mod)
+        preserve_overlay_methods(overlay, mod)
+      end
       mod.constants.each do |c|
         overlay.send(:remove_const, c) if overlay.const_defined?(c, false)
         overlay.const_set(c, mod.const_get(c))
@@ -173,6 +177,35 @@ module UpstreamSuite
       replace_constant(cfg[:also], mod) if cfg[:also]
     else
       cfg[:const].each { |c| replace_constant(c, mod) }
+    end
+  end
+
+  def preserve_overlay_constants(overlay, mod)
+    overlay.constants.each do |c|
+      next if mod.const_defined?(c, false) && c != :SCHEMA_BASE && !c.to_s.end_with?("_XSD")
+
+      mod.send(:remove_const, c) if mod.const_defined?(c, false)
+      mod.const_set(c, overlay.const_get(c))
+    end
+  end
+
+  def preserve_overlay_methods(overlay, mod)
+    overlay.singleton_methods(false).each do |m|
+      next if mod.respond_to?(m)
+
+      method_obj = overlay.method(m)
+      mod.define_singleton_method(m, &method_obj)
+    end
+    mod.define_singleton_method(:escape_formulas) do
+      !defined?(@escape_formulas) || @escape_formulas.nil? ? true : @escape_formulas
+    end
+    mod.singleton_methods(false).each do |m|
+      overlay.define_singleton_method(m) { |*args, **kwargs, &blk| mod.public_send(m, *args, **kwargs, &blk) }
+    end
+    orig_ivs = overlay.method(:instance_variable_set)
+    overlay.define_singleton_method(:instance_variable_set) do |ivar, val|
+      mod.instance_variable_set(ivar, val)
+      orig_ivs.call(ivar, val)
     end
   end
 
@@ -206,9 +239,45 @@ module UpstreamSuite
       end)
     end
     install_reporters_stub if cfg[:shims].include?("minitest/reporters")
+    install_webmock_stub if cfg[:shims].include?("webmock/minitest")
     return unless cfg[:shims].include?("timecop")
 
     Object.const_set(:Timecop, Module.new { def self.freeze(*) = (yield if block_given?) })
+  end
+
+  def install_webmock_stub
+    require "net/http"
+    require "minitest"
+    registry = {}
+    Minitest::Test.define_method(:stub_request) do |method, url|
+      key = [method.to_sym, url.to_s]
+      Object.new.tap do |stub|
+        stub.define_singleton_method(:to_return) do |status: 200, body: "", headers: {}|
+          registry[key] = { status: status, body: body, headers: headers }
+          self
+        end
+      end
+    end
+    Net::HTTP.class_eval do
+      define_method(:connect) { nil }
+      define_method(:do_finish) { @socket = nil }
+      define_method(:request) do |req, _body = nil, &block|
+        scheme = use_ssl? ? "https" : "http"
+        default_port = use_ssl? ? 443 : 80
+        port_part = port && port != default_port ? ":#{port}" : ""
+        path = req.path.empty? ? "/" : req.path
+        spec = registry[[req.method.downcase.to_sym, "#{scheme}://#{address}#{port_part}#{path}"]] ||
+               registry[[req.method.downcase.to_sym, "#{scheme}://#{address}#{port_part}"]] ||
+               { status: 404, body: +"", headers: {} }
+        code = spec[:status].to_s
+        res = Net::HTTPResponse.send(:response_class, code).new("1.1", code, "")
+        spec[:headers].each { |k, v| res[k] = v }
+        raw_body = spec[:body].respond_to?(:read) ? (spec[:body].rewind; spec[:body].read) : spec[:body].to_s
+        res.instance_variable_set(:@body, raw_body)
+        res.instance_variable_set(:@read, true)
+        block ? block.call(res) : res
+      end
+    end
   end
 
   def install_reporters_stub
@@ -256,6 +325,13 @@ module UpstreamSuite
     Dir.chdir(repo) # keep for the whole process: minitest runs inside at_exit
 
     if name == "roo"
+      Xlsxrb::Adapters::Roo::Excelx.prepend(Module.new do
+        def initialize(*, **, &)
+          super
+          @tmpdir ||= Xlsxrb::Adapters::Roo::Base.make_tempdir(self, nil, ENV["ROO_TMP"])
+          ObjectSpace.define_finalizer(self, Xlsxrb::Adapters::Roo::Base.finalize(object_id))
+        end
+      end)
       require "test_helper"
       Object.send(:remove_const, :ROO_FORMATS) if Object.const_defined?(:ROO_FORMATS)
       Object.const_set(:ROO_FORMATS, %i[excelx excelxm])

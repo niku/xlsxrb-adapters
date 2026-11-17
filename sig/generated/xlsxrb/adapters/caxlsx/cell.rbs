@@ -85,14 +85,14 @@ module Xlsxrb
         # : (untyped v) -> void
         def type=: (untyped v) -> void
 
-        # : () -> bool
-        def escape_formulas: () -> bool
+        # : () -> untyped
+        def escape_formulas: () -> untyped
 
         # : (untyped v) -> void
         def escape_formulas=: (untyped v) -> void
 
-        # : () -> bool
-        def secure_formulas: () -> bool
+        # : () -> untyped
+        def secure_formulas: () -> untyped
 
         # : (untyped v) -> void
         def secure_formulas=: (untyped v) -> void
@@ -196,8 +196,8 @@ module Xlsxrb
         # : (untyped v) -> void
         def ssti=: (untyped v) -> void
 
-        # : (Integer _r_index, Integer _c_index, ?String str) -> String
-        def to_xml_string: (Integer _r_index, Integer _c_index, ?String str) -> String
+        # : (Integer r_index, Integer c_index, ?String str) -> String
+        def to_xml_string: (Integer r_index, Integer c_index, ?String str) -> String
 
         # Converts adapter cell to native Xlsxrb::Elements::Cell
         # @param r_idx [Integer, nil]
@@ -214,6 +214,8 @@ module Xlsxrb
 
         def font_size: () -> untyped
 
+        def truthy_flag?: (untyped val) -> untyped
+
         def set_run_style: (untyped validator, untyped attr, untyped value) -> untyped
 
         def safe_negative?: (untyped string) -> untyped
@@ -225,11 +227,61 @@ module Xlsxrb
 
       # CellSerializer helper
       class CellSerializer
+        # @param r_index [Integer]
+        # @param c_index [Integer]
+        # @param cell [Cell]
+        # @param str [String]
+        # @return [String]
+        # : (Integer r_index, Integer c_index, Cell cell, ?String str) -> String
+        def self.to_xml_string: (Integer r_index, Integer c_index, Cell cell, ?String str) -> String
+
         # @param cell [Cell]
         # @param str [String]
         # @return [String]
         # : (Cell cell, ?String str) -> String
         def self.run_xml_string: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.iso_8601: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.date: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.time: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.boolean: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.float: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.integer: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.formula_serialization: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.array_formula_serialization: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.inline_string_serialization: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.string: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.richtext: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        def self.text: (Cell cell, ?String str) -> String
+
+        # : (Cell cell, ?String str) -> String
+        private def self.numeric: (Cell cell, ?String str) -> String
+
+        # : (String | false serialization_type, untyped serialization_value, ?String str) -> String
+        private def self.value_serialization: (String | false serialization_type, untyped serialization_value, ?String str) -> String
       end
     end
   end

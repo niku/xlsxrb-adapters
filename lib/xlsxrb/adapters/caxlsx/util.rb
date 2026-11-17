@@ -20,6 +20,18 @@ module Xlsxrb
              .gsub('"', "&quot;")
              .gsub("'", "&apos;")
         end
+
+        #: (String? str) -> String
+        def decode(str)
+          return "" if str.nil?
+
+          str.to_s
+             .gsub("&quot;", '"')
+             .gsub("&apos;", "'")
+             .gsub("&lt;", "<")
+             .gsub("&gt;", ">")
+             .gsub("&amp;", "&")
+        end
       end
 
       # Module functions matching Axlsx helper methods
@@ -91,6 +103,15 @@ module Xlsxrb
           end
         end
 
+        #: () -> untyped
+        def uri_parser
+          @uri_parser ||= if defined?(::URI::RFC2396_PARSER)
+                            ::URI::RFC2396_PARSER
+                          else
+                            ::URI::DEFAULT_PARSER
+                          end
+        end
+
         # Sanitizes strings by removing control characters
         # @param str [String]
         # @return [String]
@@ -98,7 +119,13 @@ module Xlsxrb
         def sanitize(str)
           return "" if str.nil?
 
-          str.to_s.gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/, "")
+          s = str.is_a?(String) ? str : str.to_s
+          if s.frozen?
+            s.delete(CONTROL_CHARS)
+          else
+            s.delete!(CONTROL_CHARS)
+            s
+          end
         end
 
         # Converts a column index (0-based) into an Excel column letter reference (e.g. 0 -> 'A')
@@ -163,20 +190,15 @@ module Xlsxrb
         # @return [String]
         #: (Array[untyped] cells, ?bool absolute) -> String
         def cell_range(cells, absolute = true)
-          return "" if cells.empty?
+          return "" unless cells.first.is_a?(Cell)
 
-          sorted = sort_cells(cells)
-          first = sorted.first
-          last = sorted.last
-          sheet = first.row.worksheet.name
-
-          f_ref = absolute ? first.r_abs : first.r
-          l_ref = absolute ? last.r_abs : last.r
-
-          if first == last
-            "'#{sheet}'!#{f_ref}"
+          first_cell, last_cell = cells.minmax_by(&:pos)
+          reference = "#{first_cell.reference(absolute)}:#{last_cell.reference(absolute)}"
+          if absolute
+            escaped_name = first_cell.row.worksheet.name.gsub("&apos;", "''")
+            "'#{escaped_name}'!#{reference}"
           else
-            "'#{sheet}'!#{f_ref}:#{l_ref}"
+            reference
           end
         end
 
@@ -185,13 +207,7 @@ module Xlsxrb
         # @return [Array]
         #: (Array[untyped] cells) -> Array[untyped]
         def sort_cells(cells)
-          cells.sort do |a, b|
-            if a.row.row_index == b.row.row_index
-              a.index <=> b.index
-            else
-              a.row.row_index <=> b.row.row_index
-            end
-          end
+          cells.sort_by(&:pos)
         end
 
         # If value is boolean return '1' or '0', else return the value
@@ -199,6 +215,9 @@ module Xlsxrb
         # @return [Object]
         #: (untyped value) -> untyped
         def booleanize(value)
+          return "1" if value == :true # rubocop:disable Lint/BooleanSymbol
+          return "0" if value == :false # rubocop:disable Lint/BooleanSymbol
+
           Xlsxrb::Ooxml::Utils.booleanize(value)
         end
 
@@ -246,6 +265,11 @@ module Xlsxrb
         # --- Validation helper methods ---
 
         #: (untyped v) -> void
+        def validate_integerish(v)
+          raise ArgumentError, format(ERR_INTEGERISH, v.inspect) unless v.respond_to?(:to_i) && v.to_i.is_a?(Integer)
+        end
+
+        #: (untyped v) -> void
         def validate_boolean(v)
           raise ArgumentError, "Invalid boolean: #{v.inspect}" unless VALID_BOOLEAN_VALUES.include?(v)
         end
@@ -267,7 +291,7 @@ module Xlsxrb
 
         #: (untyped v) -> void
         def validate_float(v)
-          raise ArgumentError, "Invalid float: #{v.inspect}" unless v.is_a?(Float) || v.is_a?(Numeric)
+          DataTypeValidator.validate(:float, Float, v)
         end
 
         #: (untyped v) -> void
@@ -277,122 +301,128 @@ module Xlsxrb
 
         #: (untyped v) -> void
         def validate_family(v)
-          raise ArgumentError, "Invalid font family: #{v.inspect}" unless VALID_FAMILY_VALUES.cover?(v.to_i)
+          RestrictionValidator.validate(:family, VALID_FAMILY_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_cell_u(v)
-          raise ArgumentError, "Invalid cell underline: #{v.inspect}" unless VALID_CELL_U_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:cell_u, VALID_CELL_U_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_pattern_type(v)
-          raise ArgumentError, "Invalid pattern type: #{v.inspect}" unless VALID_PATTERN_TYPE_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:pattern_type, VALID_PATTERN_TYPE_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_gradient_type(v)
-          raise ArgumentError, "Invalid gradient type: #{v.inspect}" unless VALID_GRADIENT_TYPE_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:gradient_type, VALID_GRADIENT_TYPE_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_horizontal_alignment(v)
-          raise ArgumentError, "Invalid horizontal alignment: #{v.inspect}" unless VALID_HORIZONTAL_ALIGNMENT_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:horizontal_alignment, VALID_HORIZONTAL_ALIGNMENT_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_vertical_alignment(v)
-          raise ArgumentError, "Invalid vertical alignment: #{v.inspect}" unless VALID_VERTICAL_ALIGNMENT_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:vertical_alignment, VALID_VERTICAL_ALIGNMENT_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_page_orientation(v)
-          raise ArgumentError, "Invalid page orientation: #{v.inspect}" unless VALID_PAGE_ORIENTATION_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:page_orientation, VALID_PAGE_ORIENTATION_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_pane_type(v)
-          raise ArgumentError, "Invalid pane type: #{v.inspect}" unless VALID_PANE_TYPE_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:pane_type, VALID_PANE_TYPE_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_split_state_type(v)
-          raise ArgumentError, "Invalid split state type: #{v.inspect}" unless VALID_SPLIT_STATE_TYPE_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:split_state_type, VALID_SPLIT_STATE_TYPE_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_view_visibility(v)
-          raise ArgumentError, "Invalid view visibility: #{v.inspect}" unless VALID_VIEW_VISIBILITY_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:view_visibility, VALID_VIEW_VISIBILITY_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_data_validation_type(v)
-          raise ArgumentError, "Invalid data validation type: #{v.inspect}" unless VALID_DATA_VALIDATION_TYPE_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:data_validation_type, VALID_DATA_VALIDATION_TYPE_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_data_validation_operator(v)
-          raise ArgumentError, "Invalid data validation operator: #{v.inspect}" unless VALID_DATA_VALIDATION_OPERATOR_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:data_validation_operator, VALID_DATA_VALIDATION_OPERATOR_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_data_validation_error_style(v)
-          raise ArgumentError, "Invalid data validation error style: #{v.inspect}" unless VALID_DATA_VALIDATION_ERROR_STYLE_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:data_validation_error_style, VALID_DATA_VALIDATION_ERROR_STYLE_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_conditional_formatting_type(v)
-          raise ArgumentError, "Invalid conditional formatting type: #{v.inspect}" unless VALID_CONDITIONAL_FORMATTING_TYPE_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:conditional_formatting_type, VALID_CONDITIONAL_FORMATTING_TYPE_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_conditional_formatting_operator(v)
-          raise ArgumentError, "Invalid conditional formatting operator: #{v.inspect}" unless VALID_CONDITIONAL_FORMATTING_OPERATOR_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:conditional_formatting_operator, VALID_CONDITIONAL_FORMATTING_OPERATOR_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_conditional_formatting_value_object_type(v)
-          raise ArgumentError, "Invalid cfvo type: #{v.inspect}" unless VALID_CONDITION_FORMATTING_VALUE_OBJECT_TYPE_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:conditional_formatting_value_object_type, VALID_CONDITION_FORMATTING_VALUE_OBJECT_TYPE_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_icon_set(v)
-          raise ArgumentError, "Invalid icon set: #{v.inspect}" unless VALID_ICON_SET_VALUES.include?(v.to_s)
+          RestrictionValidator.validate(:iconSet, VALID_ICON_SET_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_time_period_type(v)
-          raise ArgumentError, "Invalid time period type: #{v.inspect}" unless VALID_TIME_PERIOD_TYPE_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:time_period_type, VALID_TIME_PERIOD_TYPE_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_scatter_style(v)
-          raise ArgumentError, "Invalid scatter style: #{v.inspect}" unless VALID_SCATTER_STYLE_VALUES.include?(v.to_sym)
+          sym = v.respond_to?(:to_sym) ? v.to_sym : v
+          RestrictionValidator.validate("ScatterChart.scatterStyle", VALID_SCATTER_STYLE_VALUES, sym)
         end
 
         #: (untyped v) -> void
         def validate_marker_symbol(v)
-          raise ArgumentError, "Invalid marker symbol: #{v.inspect}" unless VALID_MARKER_SYMBOL_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:marker_symbol, VALID_MARKER_SYMBOL_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_display_blanks_as(v)
-          raise ArgumentError, "Invalid display blank as: #{v.inspect}" unless VALID_DISPLAY_BLANK_AS_VALUES.include?(v.to_sym)
+          RestrictionValidator.validate(:display_blanks_as, VALID_DISPLAY_BLANK_AS_VALUES, v)
         end
 
         #: (untyped v) -> void
         def validate_scale_10_400(v)
-          raise ArgumentError, "Scale must be between 10 and 400" unless v.is_a?(Numeric) && v.between?(10, 400)
+          raise ArgumentError, "Scale must be between 10 and 400" unless v.is_a?(Integer) && v.between?(10, 400)
         end
 
         #: (untyped v) -> void
         def validate_scale_0_10_400(v)
-          raise ArgumentError, "Scale must be 0 or between 10 and 400" unless v.is_a?(Numeric) && (v.zero? || v.between?(10, 400))
+          raise ArgumentError, "Scale must be 0 or between 10 and 400" unless v.is_a?(Integer) && (v.zero? || v.between?(10, 400))
         end
 
         #: (untyped v) -> void
         def validate_angle(v)
           raise ArgumentError, format(ERR_ANGLE, v.inspect) unless v.to_i.between?(-5_400_000, 5_400_000)
+        end
+
+        #: (untyped v) -> void
+        def validate_content_type(v)
+          RestrictionValidator.validate(:content_type, VALID_CONTENT_TYPE_VALUES, v)
         end
 
         #: (untyped v) -> void
@@ -412,7 +442,7 @@ module Xlsxrb
 
         #: (untyped v) -> void
         def validate_number_with_unit(v)
-          raise ArgumentError, "Invalid number with unit: #{v.inspect}" unless v.is_a?(String) && v.match?(/\A-?[0-9]+(\.[0-9]+)?(mm|cm|in|pt|pc|pi)?\z/)
+          raise ArgumentError, "Invalid number with unit: #{v.inspect}" unless v.is_a?(String) && v.match?(/\A[0-9]+(\.[0-9]+)?(mm|cm|in|pt|pc|pi)\z/)
         end
       end
 
@@ -669,6 +699,11 @@ module Xlsxrb
           end
 
           #: (*Symbol names) -> void
+          def int_attr_accessor(*names)
+            validated_attr_accessor(names, :validate_int)
+          end
+
+          #: (*Symbol names) -> void
           def unsigned_int_attr_accessor(*names)
             validated_attr_accessor(names, :validate_unsigned_int)
           end
@@ -703,10 +738,14 @@ module Xlsxrb
         # @param name [Symbol, String]
         # @param types [Class, Array<Class>]
         # @param v [Object]
-        #: (Symbol | String name, Class | Array[Class] types, untyped v) -> void
-        def self.validate(name, types, v)
+        # @param other [Proc, false]
+        #: (Symbol | String name, Class | Array[Class] types, untyped v, ?(Proc | false) other) -> void
+        def self.validate(name, types, v, other = false)
+          raise ArgumentError, "#{name} failed custom validation for #{v.inspect}" if other.is_a?(Proc) && !other.call(v)
+
           allowed = types.is_a?(Array) ? types : [types]
-          return if allowed.any? { |t| v.is_a?(t) }
+          v_class = v.is_a?(Class) ? v : v.class
+          return if allowed.any? { |t| v_class <= t }
 
           raise ArgumentError, "#{name} must be one of #{allowed.map(&:name).join(", ")}, got #{v.class.name}"
         end
@@ -731,9 +770,11 @@ module Xlsxrb
         # @param min [Numeric]
         # @param max [Numeric]
         # @param v [Numeric]
-        #: (Symbol | String name, Numeric min, Numeric max, untyped v) -> void
-        def self.validate(name, min, max, v)
-          raise ArgumentError, "#{name} must be between #{min} and #{max}, got #{v.inspect}" unless v.is_a?(Numeric) && v.between?(min, max)
+        # @param inclusive [Boolean]
+        #: (Symbol | String name, Numeric min, Numeric max, untyped v, ?bool inclusive) -> void
+        def self.validate(name, min, max, v, inclusive = true)
+          valid = v.is_a?(Numeric) && (inclusive ? v.between?(min, max) : (min < v && v < max))
+          raise ArgumentError, "#{name} must be between #{min} and #{max}, got #{v.inspect}" unless valid
         end
       end
 

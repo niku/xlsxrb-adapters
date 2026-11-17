@@ -9,9 +9,11 @@ module Xlsxrb
 
         include SerializedAttributes
 
-        attr_reader name: String
+        include Accessors
 
-        attr_reader sz: Integer | Float
+        attr_reader name: String?
+
+        attr_reader sz: (Integer | Float)?
 
         attr_reader family: Integer?
 
@@ -131,16 +133,14 @@ module Xlsxrb
 
       # GradientStop definition
       class GradientStop
-        include OptionsParser
-
         attr_reader position: Float
 
-        attr_reader color: Color?
+        attr_reader color: Color
 
-        # @param color_or_options [Color, Hash[Symbol, untyped], nil]
-        # @param position [Float, nil]
-        # : (?Color | Hash[Symbol, untyped] | nil color_or_options, ?Float? position) -> void
-        def initialize: (?Color | Hash[Symbol, untyped] | nil color_or_options, ?Float? position) -> void
+        # @param color [Color]
+        # @param position [Float]
+        # : (Color color, Float position) -> void
+        def initialize: (Color color, Float position) -> void
 
         # : (Color v) -> Color
         def color=: (Color v) -> Color
@@ -156,20 +156,53 @@ module Xlsxrb
       class GradientFill
         include OptionsParser
 
-        attr_accessor type: Symbol
+        include SerializedAttributes
 
-        attr_accessor degree: Float?
+        attr_reader type: Symbol
 
-        attr_accessor stop: SimpleTypedList
+        attr_reader degree: Float?
+
+        attr_reader left: Float?
+
+        attr_reader right: Float?
+
+        attr_reader top: Float?
+
+        attr_reader bottom: Float?
+
+        attr_reader stop: SimpleTypedList
 
         # : (?Hash[Symbol, untyped] options) -> void
         def initialize: (?Hash[Symbol, untyped] options) -> void
+
+        # : (untyped v) -> Symbol
+        def type=: (untyped v) -> Symbol
+
+        # : (untyped v) -> Float
+        def degree=: (untyped v) -> Float
+
+        # : (untyped v) -> Float
+        def left=: (untyped v) -> Float
+
+        # : (untyped v) -> Float
+        def right=: (untyped v) -> Float
+
+        # : (untyped v) -> Float
+        def top=: (untyped v) -> Float
+
+        # : (untyped v) -> Float
+        def bottom=: (untyped v) -> Float
 
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
 
         # : () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash: () -> Hash[Symbol, untyped]
+
+        private
+
+        # : (String name, untyped value) -> void
+        def validate_format_percentage: (String name, untyped value) -> void
       end
 
       # Fill container
@@ -179,6 +212,9 @@ module Xlsxrb
         # @param fill_type [PatternFill, GradientFill]
         # : (PatternFill | GradientFill fill_type) -> void
         def initialize: (PatternFill | GradientFill fill_type) -> void
+
+        # : (PatternFill | GradientFill v) -> (PatternFill | GradientFill)
+        def fill_type=: (PatternFill | GradientFill v) -> (PatternFill | GradientFill)
 
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
@@ -191,7 +227,7 @@ module Xlsxrb
       class BorderPr
         include OptionsParser
 
-        attr_reader name: Symbol
+        attr_reader name: Symbol?
 
         attr_reader style: Symbol?
 
@@ -216,19 +252,40 @@ module Xlsxrb
 
       # Border definition
       class Border
+        include OptionsParser
+
         EDGES: untyped
+
+        EDGE_ORDER: untyped
 
         attr_reader prs: SimpleTypedList
 
-        attr_accessor diagonalUp: bool?
+        attr_reader diagonal_up: bool?
 
-        attr_accessor diagonalDown: bool?
+        attr_reader diagonal_down: bool?
 
-        attr_accessor outline: bool?
+        attr_reader outline: bool?
+
+        alias diagonalUp diagonal_up
+
+        alias diagonalDown diagonal_down
 
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void
         def initialize: (?Hash[Symbol, untyped] options) -> void
+
+        # : (untyped v) -> bool
+        def diagonal_up=: (untyped v) -> bool
+
+        alias diagonalUp= diagonal_up=
+
+        # : (untyped v) -> bool
+        def diagonal_down=: (untyped v) -> bool
+
+        alias diagonalDown= diagonal_down=
+
+        # : (untyped v) -> bool
+        def outline=: (untyped v) -> bool
 
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
@@ -241,9 +298,7 @@ module Xlsxrb
       class NumFmt
         include OptionsParser
 
-        attr_accessor numFmtId: Integer
-
-        attr_accessor formatCode: String
+        include Accessors
 
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void
@@ -257,35 +312,49 @@ module Xlsxrb
       class CellAlignment
         include OptionsParser
 
+        include Accessors
+
         attr_reader horizontal: Symbol?
 
         attr_reader vertical: Symbol?
 
-        attr_accessor textRotation: Integer?
+        attr_accessor wrap_text: bool?
 
-        attr_accessor wrapText: bool?
+        attr_accessor justify_last_line: bool?
+
+        attr_accessor shrink_to_fit: bool?
+
+        attr_accessor text_rotation: Integer?
 
         attr_accessor indent: Integer?
 
-        attr_accessor relativeIndent: Integer?
+        attr_accessor reading_order: Integer?
 
-        attr_accessor justifyLastLine: bool?
+        attr_accessor relative_indent: Integer?
 
-        attr_accessor shrinkToFit: bool?
+        alias wrapText wrap_text
 
-        attr_accessor readingOrder: Integer?
+        alias wrapText= wrap_text=
 
-        alias wrap_text wrapText
+        alias shrinkToFit shrink_to_fit
 
-        alias wrap_text= wrapText=
+        alias shrinkToFit= shrink_to_fit=
 
-        alias shrink_to_fit shrinkToFit
+        alias textRotation text_rotation
 
-        alias shrink_to_fit= shrinkToFit=
+        alias textRotation= text_rotation=
 
-        alias text_rotation textRotation
+        alias relativeIndent relative_indent
 
-        alias text_rotation= textRotation=
+        alias relativeIndent= relative_indent=
+
+        alias justifyLastLine justify_last_line
+
+        alias justifyLastLine= justify_last_line=
+
+        alias readingOrder reading_order
+
+        alias readingOrder= reading_order=
 
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void
@@ -308,9 +377,7 @@ module Xlsxrb
       class CellProtection
         include OptionsParser
 
-        attr_accessor hidden: bool?
-
-        attr_accessor locked: bool?
+        include Accessors
 
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void
@@ -327,15 +394,21 @@ module Xlsxrb
       class Xf
         include OptionsParser
 
-        attr_accessor numFmtId: Integer
+        include Accessors
 
-        attr_accessor fontId: Integer
+        attr_reader alignment: CellAlignment?
 
-        attr_accessor fillId: Integer
+        attr_reader protection: CellProtection?
 
-        attr_accessor borderId: Integer
+        attr_accessor numFmtId: Integer?
 
-        attr_accessor xfId: Integer
+        attr_accessor fontId: Integer?
+
+        attr_accessor fillId: Integer?
+
+        attr_accessor borderId: Integer?
+
+        attr_accessor xfId: Integer?
 
         attr_accessor quotePrefix: bool?
 
@@ -353,10 +426,6 @@ module Xlsxrb
 
         attr_accessor applyProtection: bool?
 
-        attr_accessor alignment: CellAlignment?
-
-        attr_accessor protection: CellProtection?
-
         alias quote_prefix quotePrefix
 
         alias quote_prefix= quotePrefix=
@@ -364,6 +433,12 @@ module Xlsxrb
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void
         def initialize: (?Hash[Symbol, untyped] options) -> void
+
+        # : (CellAlignment v) -> CellAlignment
+        def alignment=: (CellAlignment v) -> CellAlignment
+
+        # : (CellProtection v) -> CellProtection
+        def protection=: (CellProtection v) -> CellProtection
 
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
@@ -376,17 +451,7 @@ module Xlsxrb
       class CellStyle
         include OptionsParser
 
-        attr_accessor name: String
-
-        attr_accessor xfId: Integer
-
-        attr_accessor builtinId: Integer?
-
-        attr_accessor iLevel: Integer?
-
-        attr_accessor hidden: bool?
-
-        attr_accessor customBuiltin: bool?
+        include Accessors
 
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void
@@ -400,21 +465,39 @@ module Xlsxrb
       class Dxf
         include OptionsParser
 
-        attr_accessor font: Font?
+        attr_reader font: Font?
 
-        attr_accessor fill: Fill?
+        attr_reader fill: Fill?
 
-        attr_accessor border: Border?
+        attr_reader border: Border?
 
-        attr_accessor numFmt: NumFmt?
+        attr_reader numFmt: NumFmt?
 
-        attr_accessor alignment: CellAlignment?
+        attr_reader alignment: CellAlignment?
 
-        attr_accessor protection: CellProtection?
+        attr_reader protection: CellProtection?
 
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void
         def initialize: (?Hash[Symbol, untyped] options) -> void
+
+        # : (CellAlignment v) -> CellAlignment
+        def alignment=: (CellAlignment v) -> CellAlignment
+
+        # : (CellProtection v) -> CellProtection
+        def protection=: (CellProtection v) -> CellProtection
+
+        # : (NumFmt v) -> NumFmt
+        def numFmt=: (NumFmt v) -> NumFmt
+
+        # : (Font v) -> Font
+        def font=: (Font v) -> Font
+
+        # : (Fill v) -> Fill
+        def fill=: (Fill v) -> Fill
+
+        # : (Border v) -> Border
+        def border=: (Border v) -> Border
 
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
@@ -427,37 +510,43 @@ module Xlsxrb
       class TableStyleElement
         include OptionsParser
 
-        attr_accessor type: Symbol
+        include SerializedAttributes
 
-        attr_accessor size: Integer
+        include Accessors
 
-        attr_accessor dxfId: Integer
+        attr_reader type: Symbol?
 
         # : (?Hash[Symbol, untyped] options) -> void
         def initialize: (?Hash[Symbol, untyped] options) -> void
+
+        # : (untyped v) -> Symbol
+        def type=: (untyped v) -> Symbol
+
+        # : (?String str) -> String
+        def to_xml_string: (?String str) -> String
       end
 
       # Table style
-      class TableStyle
+      # @rbs inherits SimpleTypedList
+      class TableStyle < SimpleTypedList
         include OptionsParser
 
-        attr_accessor name: String
+        include SerializedAttributes
 
-        attr_accessor pivot: bool?
+        include Accessors
 
-        attr_accessor table: bool?
+        # : (String name, ?Hash[Symbol, untyped] options) -> void
+        def initialize: (String name, ?Hash[Symbol, untyped] options) -> void
 
-        # : (?Hash[Symbol, untyped] options) -> void
-        def initialize: (?Hash[Symbol, untyped] options) -> void
+        # : (?String str) -> String
+        def to_xml_string: (?String str) -> String
       end
 
       # Table styles container
       class TableStyles < SimpleTypedList
         include OptionsParser
 
-        attr_accessor defaultTableStyle: String?
-
-        attr_accessor defaultPivotStyle: String?
+        include Accessors
 
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void

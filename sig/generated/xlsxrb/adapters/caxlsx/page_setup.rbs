@@ -9,21 +9,27 @@ module Xlsxrb
 
         include SerializedAttributes
 
+        DEFAULT_LEFT_RIGHT: ::Float
+
+        DEFAULT_TOP_BOTTOM: ::Float
+
         DEFAULT_LEFT_RIGHT_TOP_BOTTOM: ::Float
 
         DEFAULT_HEADER_FOOTER: ::Float
 
-        attr_reader left: Float
+        MARGIN_KEYS: untyped
 
-        attr_reader right: Float
+        attr_reader left: Numeric
 
-        attr_reader top: Float
+        attr_reader right: Numeric
 
-        attr_reader bottom: Float
+        attr_reader top: Numeric
 
-        attr_reader header: Float
+        attr_reader bottom: Numeric
 
-        attr_reader footer: Float
+        attr_reader header: Numeric
+
+        attr_reader footer: Numeric
 
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void

@@ -3,6 +3,24 @@
 module Xlsxrb
   module Adapters
     module Caxlsx
+      # HTTP header fetch helpers for remote images.
+      module UriUtils
+        # : (URI::Generic uri, ?Integer redirect_limit) -> untyped
+        def self.fetch_headers: (URI::Generic uri, ?Integer redirect_limit) -> untyped
+
+        # : (URI::Generic uri, ?use_get: bool) -> untyped
+        private def self.fetch_headers_request: (URI::Generic uri, ?use_get: bool) -> untyped
+
+        # : (URI::Generic uri) -> String
+        private def self.build_path: (URI::Generic uri) -> String
+
+        # : (URI::Generic original_uri, untyped response) -> URI::Generic
+        private def self.follow_redirect: (URI::Generic original_uri, untyped response) -> URI::Generic
+
+        # : (untyped response) -> bot
+        private def self.fail_response: (untyped response) -> bot
+      end
+
       # Mime type utility functions for images.
       module MimeTypeUtils
         EXTENSION_MAP: untyped
@@ -16,6 +34,9 @@ module Xlsxrb
         # @return [String]
         # : (String uri_str) -> String
         def self.get_mime_type_from_uri: (String uri_str) -> String
+
+        # : (String file_path, String extension) -> bool
+        private def self.valid_image_file?: (String file_path, String extension) -> bool
       end
 
       # Picture locking properties.
@@ -156,10 +177,10 @@ module Xlsxrb
         def rowOff=: (Integer v) -> Integer
 
         # @param col [Integer, String, Cell, Array[Integer]]
-        # @param row [Integer]
+        # @param row [Integer, nil]
         # @return [void]
-        # : (Integer | String | Cell | Array[Integer] col, ?Integer row) -> void
-        def coord: (Integer | String | Cell | Array[Integer] col, ?Integer row) -> void
+        # : (Integer | String | Cell | Array[Integer] col, ?Integer? row) -> void
+        def coord: (Integer | String | Cell | Array[Integer] col, ?Integer? row) -> void
 
         # @param str [String]
         # @return [String]
@@ -169,10 +190,10 @@ module Xlsxrb
         private
 
         # @param x [Integer, String, Cell, Array[Integer]]
-        # @param y [Integer]
-        # @return [Array[Integer]]
-        # : (Integer | String | Cell | Array[Integer] x, ?Integer y) -> Array[Integer]
-        def parse_coord_args: (Integer | String | Cell | Array[Integer] x, ?Integer y) -> Array[Integer]
+        # @param y [Integer, nil]
+        # @return [Array[untyped]]
+        # : (Integer | String | Cell | Array[Integer] x, ?Integer? y) -> Array[untyped]
+        def parse_coord_args: (Integer | String | Cell | Array[Integer] x, ?Integer? y) -> Array[untyped]
       end
 
       # Picture object in a drawing.
@@ -364,10 +385,10 @@ module Xlsxrb
         def initialize: (Drawing drawing, ?Hash[Symbol, untyped] options) -> void
 
         # @param x [Integer, String, Cell, Array[Integer]]
-        # @param y [Integer]
+        # @param y [Integer, nil]
         # @return [void]
-        # : (Integer | String | Cell | Array[Integer] x, ?Integer y) -> void
-        def start_at: (Integer | String | Cell | Array[Integer] x, ?Integer y) -> void
+        # : (Integer | String | Cell | Array[Integer] x, ?Integer? y) -> void
+        def start_at: (Integer | String | Cell | Array[Integer] x, ?Integer? y) -> void
 
         # @param v [Integer]
         # @return [Integer]

@@ -35,9 +35,9 @@ module Xlsxrb
           array_to_cells(values, options)
         end
 
-        #: () -> Float?
+        #: () -> Numeric?
         def height
-          defined?(@ht) && @ht ? @ht.to_f : nil
+          defined?(@ht) && @ht ? @ht : nil
         end
 
         #: (untyped v) -> void
@@ -46,7 +46,7 @@ module Xlsxrb
 
           Caxlsx.validate_unsigned_numeric(v)
           @custom_height = true
-          @ht = v.to_f
+          @ht = v
         end
 
         #: (untyped v) -> void

@@ -2,6 +2,8 @@
 
 # rbs_inline: enabled
 
+require "fileutils"
+require "tmpdir"
 require_relative "formatters/base"
 require_relative "formatters/csv"
 require_relative "formatters/matrix"
@@ -11,8 +13,45 @@ require_relative "formatters/yaml"
 module Xlsxrb
   module Adapters
     module Roo
+      TEMP_PREFIX = "roo_" #: String
+
+      # Manages temporary directory tracking and finalization compatible with Roo::Tempdir.
+      module Tempdir
+        # Removes all tracked temporary directories for an object ID.
+        #
+        # @param obj_id [Integer]
+        # @return [void]
+        #: (Integer obj_id) -> void
+        def finalize_tempdirs(obj_id)
+          return unless @tempdirs && (dirs_to_remove = @tempdirs[obj_id])
+
+          @tempdirs.delete(obj_id)
+          dirs_to_remove.each do |dir|
+            ::FileUtils.remove_entry(dir, true)
+          end
+        end
+
+        # Creates and tracks a temporary directory for cleanup on finalization.
+        #
+        # @param object [Object]
+        # @param prefix [String, nil]
+        # @param root [String, nil]
+        # @return [String]
+        #: (untyped object, String? prefix, String? root) -> String
+        def make_tempdir(object, prefix, root)
+          root ||= ENV.fetch("ROO_TMP", nil)
+          obj_id = object.object_id
+          ::Dir.mktmpdir("#{TEMP_PREFIX}#{prefix}", root).tap do |tmpdir|
+            @tempdirs ||= Hash.new { |h, k| h[k] = [] }
+            @tempdirs[obj_id] << tmpdir
+          end
+        end
+      end
+
       # Base spreadsheet abstraction matching Roo::Base.
       class Base
+        extend Tempdir
+
         [
           Enumerable,
           Formatters::Base,
@@ -21,6 +60,15 @@ module Xlsxrb
           Formatters::XML,
           Formatters::YAML
         ].each { |m| include m }
+
+        # Returns finalizer proc compatible with ObjectSpace.define_finalizer.
+        #
+        # @param object_id [Integer]
+        # @return [Proc]
+        #: (Integer object_id) -> Proc
+        def self.finalize(object_id)
+          proc { finalize_tempdirs(object_id) }
+        end
 
         attr_reader :headers
         attr_accessor :header_line
@@ -455,18 +503,19 @@ module Xlsxrb
         # @return [Array(Integer, Integer)]
         #: (untyped row, untyped col) -> [Integer, Integer]
         def normalize(row, col)
-          r = row
-          c = col
+          if row.is_a?(String)
+            raise ArgumentError, "Cannot accept two strings: #{row.inspect}, #{col.inspect}" unless col.is_a?(Integer) || col.is_a?(Numeric)
 
-          r, c = c, r if r.is_a?(String) && (c.is_a?(Integer) || c.is_a?(Numeric))
+            row, col = col, row
+          end
 
-          c_num = if c.is_a?(String) || c.is_a?(Symbol)
-                    Utils.letter_to_number(c)
+          c_num = if col.is_a?(String) || col.is_a?(Symbol)
+                    Utils.letter_to_number(col)
                   else
-                    c.to_i
+                    col.to_i
                   end
 
-          [r.to_i, c_num]
+          [row.to_i, c_num]
         end
 
         # Returns internal sheet instance for given sheet name or index.

@@ -136,7 +136,7 @@ module Xlsxrb
           self.value = @value if defined?(@value) && !@value.nil?
         end
 
-        #: () -> bool
+        #: () -> untyped
         def escape_formulas
           defined?(@escape_formulas) && !@escape_formulas.nil? ? @escape_formulas : @row.worksheet.escape_formulas
         end
@@ -144,10 +144,10 @@ module Xlsxrb
         #: (untyped v) -> void
         def escape_formulas=(v)
           Caxlsx.validate_boolean(v)
-          @escape_formulas = Caxlsx.booleanize(v)
+          @escape_formulas = v
         end
 
-        #: () -> bool
+        #: () -> untyped
         def secure_formulas
           defined?(@secure_formulas) && !@secure_formulas.nil? ? @secure_formulas : @row.worksheet.secure_formulas
         end
@@ -155,12 +155,12 @@ module Xlsxrb
         #: (untyped v) -> void
         def secure_formulas=(v)
           Caxlsx.validate_boolean(v)
-          @secure_formulas = Caxlsx.booleanize(v)
+          @secure_formulas = v
         end
 
         #: () -> bool
         def needs_quote_prefix?
-          return false unless secure_formulas
+          return false unless truthy_flag?(secure_formulas)
           return false unless %i[string text].include?(type)
           return false if @value.nil? || @value.empty?
 
@@ -197,14 +197,14 @@ module Xlsxrb
 
         #: () -> bool
         def is_formula?
-          return false if escape_formulas || secure_formulas
+          return false if truthy_flag?(escape_formulas) || truthy_flag?(secure_formulas)
 
           type == :string && @value.to_s.start_with?(FORMULA_PREFIX)
         end
 
         #: () -> bool
         def is_array_formula?
-          return false if escape_formulas || secure_formulas
+          return false if truthy_flag?(escape_formulas) || truthy_flag?(secure_formulas)
 
           type == :string && @value.to_s.start_with?(ARRAY_FORMULA_PREFIX) && @value.to_s.end_with?(ARRAY_FORMULA_SUFFIX)
         end
@@ -245,7 +245,12 @@ module Xlsxrb
 
         #: (untyped target) -> void
         def merge(target)
-          @row.worksheet.merge_cells [self, target]
+          start_ref, stop_ref = if target.is_a?(String)
+                                  [r, target]
+                                elsif target.is_a?(Cell)
+                                  Caxlsx.sort_cells([self, target]).map(&:r)
+                                end
+          @row.worksheet.merge_cells("#{start_ref}:#{stop_ref}") unless stop_ref.nil?
         end
 
         #: () -> Float?
@@ -288,7 +293,7 @@ module Xlsxrb
 
         #: (untyped v) -> void
         def family=(v)
-          set_run_style :validate_family, :family, v.to_i
+          set_run_style :validate_family, :family, v
         end
 
         #: (untyped v) -> void
@@ -328,6 +333,8 @@ module Xlsxrb
 
         #: (untyped v) -> void
         def u=(v)
+          v = :single if [true, 1, "true"].include?(v) || (v.is_a?(Symbol) && v.to_s == "true")
+          v = :none if [false, 0, "false"].include?(v) || (v.is_a?(Symbol) && v.to_s == "false")
           set_run_style :validate_cell_u, :u, v
         end
 
@@ -360,50 +367,9 @@ module Xlsxrb
           @ssti = v.to_i
         end
 
-        #: (Integer _r_index, Integer _c_index, ?String str) -> String
-        def to_xml_string(_r_index, _c_index, str = +"")
-          s_attr = " s=\"#{style_str}\""
-          ref_attr = " r=\"#{r}\""
-
-          if is_formula?
-            f_expr = @value.to_s.delete_prefix("=")
-            str << "<c#{ref_attr}#{s_attr}><f>#{::CGI.escapeHTML(f_expr)}</f>"
-            str << "<v>#{@formula_value}</v>" unless @formula_value.nil?
-            str << "</c>"
-          elsif contains_rich_text?
-            str << "<c#{ref_attr}#{s_attr} t=\"inlineStr\"><is>#{@value.to_xml_string}</is></c>"
-          elsif is_text_run?
-            str << "<c#{ref_attr}#{s_attr} t=\"inlineStr\"><is><r><rPr>"
-            str << %(<rFont val="#{@font_name}"/>) if @font_name
-            str << "<b/>" if @b
-            str << "<i/>" if @i
-            str << "<strike/>" if @strike
-            str << %(<u val="#{@u}"/>) if @u
-            str << %(<vertAlign val="#{@vertAlign}"/>) if @vertAlign
-            str << %(<sz val="#{@sz}"/>) if @sz
-            str << @color.to_xml_string if @color
-            str << "</rPr><t>#{clean_value}</t></r></is></c>"
-          else
-            case type
-            when :boolean
-              str << "<c#{ref_attr}#{s_attr} t=\"b\"><v>#{@value}</v></c>"
-            when :integer, :float
-              str << "<c#{ref_attr}#{s_attr}><v>#{@value}</v></c>"
-            when :date
-              serial = Xlsxrb.date_to_serial(@value, date1904: @row.worksheet.workbook.date1904)
-              str << "<c#{ref_attr}#{s_attr}><v>#{serial}</v></c>"
-            when :time
-              serial = Xlsxrb.time_to_serial(@value, date1904: @row.worksheet.workbook.date1904)
-              str << "<c#{ref_attr}#{s_attr}><v>#{serial}</v></c>"
-            else
-              str << if plain_string? && @row.worksheet.workbook.use_shared_strings
-                       "<c#{ref_attr}#{s_attr} t=\"s\"><v>#{@ssti || 0}</v></c>"
-                     else
-                       "<c#{ref_attr}#{s_attr} t=\"inlineStr\"><is><t>#{clean_value}</t></is></c>"
-                     end
-            end
-          end
-          str
+        #: (Integer r_index, Integer c_index, ?String str) -> String
+        def to_xml_string(r_index, c_index, str = +"")
+          CellSerializer.to_xml_string(r_index, c_index, self, str)
         end
 
         # Converts adapter cell to native Xlsxrb::Elements::Cell
@@ -469,14 +435,16 @@ module Xlsxrb
         def font_size
           return sz if sz
 
-          s_idx = style || 0
-          if s_idx.zero?
-            font = styles.fonts.first
-            return font.sz if font && !font.b && !(defined?(@b) && @b)
-          end
+          font = styles.fonts[styles.cellXfs[style]&.fontId || 0] || styles.fonts.first
+          sz_val = font&.sz || 11
+          cell_bold = defined?(@b) ? @b : nil
+          font&.b || truthy_flag?(cell_bold) ? (sz_val * @row.worksheet.workbook.bold_font_multiplier) : sz_val
+        end
 
-          font = styles.fonts[styles.cellXfs[s_idx]&.fontId || 0] || styles.fonts.first
-          font.b || (defined?(@b) && @b) ? (font.sz * @row.worksheet.workbook.bold_font_multiplier) : font.sz
+        def truthy_flag?(val)
+          return false unless val
+
+          ![0, "0", "false"].include?(val) && !(val.is_a?(Symbol) && val.to_s == "false")
         end
 
         def set_run_style(validator, attr, value)
@@ -550,18 +518,138 @@ module Xlsxrb
       # CellSerializer helper
       class CellSerializer
         class << self
+          # @param r_index [Integer]
+          # @param c_index [Integer]
+          # @param cell [Cell]
+          # @param str [String]
+          # @return [String]
+          #: (Integer r_index, Integer c_index, Cell cell, ?String str) -> String
+          def to_xml_string(r_index, c_index, cell, str = +"")
+            str << '<c r="'
+            str << Caxlsx.col_ref(c_index) << Caxlsx.row_ref(r_index)
+            str << '" s="' << cell.style_str << '" '
+            return str << "/>" if cell.value.nil?
+
+            method = cell.type
+            send(method, cell, str)
+            str << "</c>"
+          end
+
           # @param cell [Cell]
           # @param str [String]
           # @return [String]
           #: (Cell cell, ?String str) -> String
           def run_xml_string(cell, str = +"")
-            if cell.respond_to?(:contains_rich_text?) && cell.contains_rich_text?
+            if cell.respond_to?(:is_text_run?) && cell.is_text_run?
+              valid = RichTextRun::INLINE_STYLES - %i[value type]
+              data = Caxlsx.instance_values_for(cell).transform_keys(&:to_sym)
+              data = data.select { |key, val| !val.nil? && valid.include?(key) }
+              RichText.new(cell.value.to_s, data).to_xml_string(str)
+            elsif cell.respond_to?(:contains_rich_text?) && cell.contains_rich_text?
               cell.value.to_xml_string(str)
             else
               clean = cell.respond_to?(:clean_value) ? cell.clean_value : cell.value.to_s
               str << "<t>" << clean.to_s << "</t>"
             end
             str
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def iso_8601(cell, str = +"")
+            value_serialization("d", cell.value, str)
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def date(cell, str = +"")
+            serial = Xlsxrb.date_to_serial(cell.value, date1904: cell.row.worksheet.workbook.date1904)
+            value_serialization(false, serial.to_s, str)
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def time(cell, str = +"")
+            serial = Xlsxrb.time_to_serial(cell.value, date1904: cell.row.worksheet.workbook.date1904)
+            value_serialization(false, serial.to_s, str)
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def boolean(cell, str = +"")
+            value_serialization("b", cell.value.to_s, str)
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def float(cell, str = +"")
+            numeric(cell, str)
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def integer(cell, str = +"")
+            numeric(cell, str)
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def formula_serialization(cell, str = +"")
+            str << 't="str"><f>' << cell.clean_value.delete_prefix(FORMULA_PREFIX) << "</f>"
+            str << "<v>" << cell.formula_value.to_s << "</v>" unless cell.formula_value.nil?
+            str
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def array_formula_serialization(cell, str = +"")
+            expr = cell.clean_value.delete_prefix(ARRAY_FORMULA_PREFIX).delete_suffix(ARRAY_FORMULA_SUFFIX)
+            str << 't="str"><f t="array" ref="' << cell.r << '">' << expr << "</f>"
+            str << "<v>" << cell.formula_value.to_s << "</v>" unless cell.formula_value.nil?
+            str
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def inline_string_serialization(cell, str = +"")
+            str << 't="inlineStr"><is>'
+            run_xml_string(cell, str)
+            str << "</is>"
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def string(cell, str = +"")
+            if cell.is_array_formula?
+              array_formula_serialization(cell, str)
+            elsif cell.is_formula?
+              formula_serialization(cell, str)
+            elsif !cell.ssti.nil?
+              value_serialization("s", cell.ssti, str)
+            else
+              inline_string_serialization(cell, str)
+            end
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def richtext(cell, str = +"")
+            if cell.ssti.nil?
+              inline_string_serialization(cell, str)
+            else
+              value_serialization("s", cell.ssti, str)
+            end
+          end
+
+          #: (Cell cell, ?String str) -> String
+          def text(cell, str = +"")
+            if cell.ssti.nil?
+              inline_string_serialization(cell, str)
+            else
+              value_serialization("s", cell.ssti, str)
+            end
+          end
+
+          private
+
+          #: (Cell cell, ?String str) -> String
+          def numeric(cell, str = +"")
+            value_serialization("n", cell.value, str)
+          end
+
+          #: (String | false serialization_type, untyped serialization_value, ?String str) -> String
+          def value_serialization(serialization_type, serialization_value, str = +"")
+            str << 't="' << serialization_type.to_s << '"' if serialization_type
+            str << "><v>" << serialization_value.to_s << "</v>"
           end
         end
       end

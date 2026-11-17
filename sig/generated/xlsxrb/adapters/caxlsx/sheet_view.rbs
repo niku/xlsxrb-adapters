@@ -9,20 +9,29 @@ module Xlsxrb
 
         include SerializedAttributes
 
-        attr_reader pane: Symbol?
+        attr_reader pane: String?
 
-        attr_accessor active_cell: String?
+        attr_reader active_cell: String?
 
-        attr_accessor active_cell_id: Integer?
+        attr_reader active_cell_id: Integer?
 
-        attr_accessor sqref: String?
+        attr_reader sqref: String?
 
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void
         def initialize: (?Hash[Symbol, untyped] options) -> void
 
         # : (untyped v) -> void
+        def active_cell=: (untyped v) -> void
+
+        # : (untyped v) -> void
+        def active_cell_id=: (untyped v) -> void
+
+        # : (untyped v) -> void
         def pane=: (untyped v) -> void
+
+        # : (untyped v) -> void
+        def sqref=: (untyped v) -> void
 
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
@@ -34,15 +43,15 @@ module Xlsxrb
 
         include SerializedAttributes
 
-        attr_accessor x_split: Integer?
+        attr_reader x_split: Integer?
 
-        attr_accessor y_split: Integer?
+        attr_reader y_split: Integer?
 
-        attr_accessor top_left_cell: String?
+        attr_reader top_left_cell: String?
 
-        attr_reader active_pane: Symbol?
+        attr_reader active_pane: String?
 
-        attr_reader state: Symbol?
+        attr_reader state: String?
 
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void
@@ -54,55 +63,51 @@ module Xlsxrb
         # : (untyped v) -> void
         def state=: (untyped v) -> void
 
+        # : (untyped v) -> void
+        def top_left_cell=: (untyped v) -> void
+
+        # : (untyped v) -> void
+        def x_split=: (untyped v) -> void
+
+        # : (untyped v) -> void
+        def y_split=: (untyped v) -> void
+
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
+
+        private
+
+        # : () -> void
+        def finalize: () -> void
       end
 
       # Sheet view settings
       class SheetView
         include OptionsParser
 
+        include Accessors
+
         include SerializedAttributes
 
-        attr_reader selections: SimpleTypedList
+        CHILD_ELEMENTS: untyped
 
-        attr_accessor show_grid_lines: bool?
+        attr_reader selections: Hash[Symbol, Selection]
 
-        attr_accessor show_row_col_headers: bool?
+        attr_reader zoom_scale: Integer?
 
-        attr_accessor show_zeros: bool?
-
-        attr_accessor right_to_left: bool?
-
-        attr_accessor tab_selected: bool?
-
-        attr_accessor show_formulas: bool?
-
-        attr_accessor zoom_scale: Integer?
-
-        attr_accessor zoom_scale_normal: Integer?
+        attr_reader zoom_scale_normal: Integer?
 
         attr_reader view: Symbol?
 
-        attr_accessor top_left_cell: String?
+        attr_reader top_left_cell: String?
 
-        attr_accessor color_id: Integer?
+        attr_reader color_id: Integer?
 
-        attr_accessor default_grid_color: bool?
+        attr_reader workbook_view_id: Integer?
 
-        attr_accessor show_outline_symbols: bool?
+        attr_reader zoom_scale_page_layout_view: Integer?
 
-        attr_accessor show_ruler: bool?
-
-        attr_accessor show_white_space: bool?
-
-        attr_accessor window_protection: bool?
-
-        attr_accessor workbook_view_id: Integer?
-
-        attr_accessor zoom_scale_page_layout_view: Integer?
-
-        attr_accessor zoom_scale_sheet_layout_view: Integer?
+        attr_reader zoom_scale_sheet_layout_view: Integer?
 
         # @param options [Hash]
         # : (?Hash[Symbol, untyped] options) -> void
@@ -118,7 +123,28 @@ module Xlsxrb
         def add_selection: (Symbol pane_name, ?Hash[Symbol, untyped] options) -> Selection
 
         # : (untyped v) -> void
+        def color_id=: (untyped v) -> void
+
+        # : (untyped v) -> void
+        def top_left_cell=: (untyped v) -> void
+
+        # : (untyped v) -> void
         def view=: (untyped v) -> void
+
+        # : (untyped v) -> void
+        def workbook_view_id=: (untyped v) -> void
+
+        # : (untyped v) -> void
+        def zoom_scale=: (untyped v) -> void
+
+        # : (untyped v) -> void
+        def zoom_scale_normal=: (untyped v) -> void
+
+        # : (untyped v) -> void
+        def zoom_scale_page_layout_view=: (untyped v) -> void
+
+        # : (untyped v) -> void
+        def zoom_scale_sheet_layout_view=: (untyped v) -> void
 
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String

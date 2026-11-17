@@ -23,8 +23,8 @@ module Xlsxrb
         # : (untyped worksheet, ?Array[untyped] values, ?Hash[Symbol, untyped] options) -> void
         def initialize: (untyped worksheet, ?Array[untyped] values, ?Hash[Symbol, untyped] options) -> void
 
-        # : () -> Float?
-        def height: () -> Float?
+        # : () -> Numeric?
+        def height: () -> Numeric?
 
         # : (untyped v) -> void
         def height=: (untyped v) -> void

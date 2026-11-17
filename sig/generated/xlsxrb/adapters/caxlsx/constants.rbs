@@ -249,6 +249,8 @@ module Xlsxrb
 
       VALID_BOOLEAN_VALUES: untyped
 
+      VALID_CONTENT_TYPE_VALUES: untyped
+
       VALID_CELL_U_VALUES: untyped
 
       VALID_HORIZONTAL_ALIGNMENT_VALUES: untyped

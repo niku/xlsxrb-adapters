@@ -12,66 +12,65 @@ module Xlsxrb
         include OptionsParser
         include SerializedAttributes
 
+        DEFAULT_LEFT_RIGHT = 0.75
+        DEFAULT_TOP_BOTTOM = 1.00
         DEFAULT_LEFT_RIGHT_TOP_BOTTOM = 1.0
-        DEFAULT_HEADER_FOOTER = 0.5
+        DEFAULT_HEADER_FOOTER = 0.50
 
-        attr_reader :left #: Float
-        attr_reader :right #: Float
-        attr_reader :top #: Float
-        attr_reader :bottom #: Float
-        attr_reader :header #: Float
-        attr_reader :footer #: Float
+        MARGIN_KEYS = %i[left right top bottom header footer].freeze
+
+        attr_reader :left #: Numeric
+        attr_reader :right #: Numeric
+        attr_reader :top #: Numeric
+        attr_reader :bottom #: Numeric
+        attr_reader :header #: Numeric
+        attr_reader :footer #: Numeric
 
         serializable_attributes :left, :right, :top, :bottom, :header, :footer
 
         # @param options [Hash]
         #: (?Hash[Symbol, untyped] options) -> void
         def initialize(options = {})
-          set(
-            left: DEFAULT_LEFT_RIGHT_TOP_BOTTOM,
-            right: DEFAULT_LEFT_RIGHT_TOP_BOTTOM,
-            top: DEFAULT_LEFT_RIGHT_TOP_BOTTOM,
-            bottom: DEFAULT_LEFT_RIGHT_TOP_BOTTOM,
-            header: DEFAULT_HEADER_FOOTER,
-            footer: DEFAULT_HEADER_FOOTER
-          )
-          set(options) unless options.empty?
+          @left = @right = DEFAULT_LEFT_RIGHT
+          @top = @bottom = DEFAULT_TOP_BOTTOM
+          @header = @footer = DEFAULT_HEADER_FOOTER
+          parse_options options
         end
 
         #: (untyped v) -> void
         def left=(v)
-          Caxlsx.validate_float(v)
-          @left = v.to_f
+          Caxlsx.validate_unsigned_numeric(v)
+          @left = v
         end
 
         #: (untyped v) -> void
         def right=(v)
-          Caxlsx.validate_float(v)
-          @right = v.to_f
+          Caxlsx.validate_unsigned_numeric(v)
+          @right = v
         end
 
         #: (untyped v) -> void
         def top=(v)
-          Caxlsx.validate_float(v)
-          @top = v.to_f
+          Caxlsx.validate_unsigned_numeric(v)
+          @top = v
         end
 
         #: (untyped v) -> void
         def bottom=(v)
-          Caxlsx.validate_float(v)
-          @bottom = v.to_f
+          Caxlsx.validate_unsigned_numeric(v)
+          @bottom = v
         end
 
         #: (untyped v) -> void
         def header=(v)
-          Caxlsx.validate_float(v)
-          @header = v.to_f
+          Caxlsx.validate_unsigned_numeric(v)
+          @header = v
         end
 
         #: (untyped v) -> void
         def footer=(v)
-          Caxlsx.validate_float(v)
-          @footer = v.to_f
+          Caxlsx.validate_unsigned_numeric(v)
+          @footer = v
         end
 
         # @param options [Hash]
@@ -88,12 +87,12 @@ module Xlsxrb
         #: () -> Hash[Symbol, Float]
         def to_xlsxrb_hash
           {
-            left: @left,
-            right: @right,
-            top: @top,
-            bottom: @bottom,
-            header: @header,
-            footer: @footer
+            left: @left.to_f,
+            right: @right.to_f,
+            top: @top.to_f,
+            bottom: @bottom.to_f,
+            header: @header.to_f,
+            footer: @footer.to_f
           }
         end
       end
@@ -116,13 +115,13 @@ module Xlsxrb
         #: (untyped v) -> void
         def fit_to_page=(v)
           Caxlsx.validate_boolean(v)
-          @fit_to_page = Caxlsx.booleanize(v)
+          @fit_to_page = v
         end
 
         #: (untyped v) -> void
         def auto_page_breaks=(v)
           Caxlsx.validate_boolean(v)
-          @auto_page_breaks = Caxlsx.booleanize(v)
+          @auto_page_breaks = v
         end
 
         #: (?String str) -> String
@@ -182,45 +181,45 @@ module Xlsxrb
         #: (untyped v) -> void
         def orientation=(v)
           Caxlsx.validate_page_orientation(v)
-          @orientation = v.to_sym
+          @orientation = v
         end
 
         #: (untyped v) -> void
         def paper_size=(v)
-          Caxlsx.validate_unsigned_int(v)
-          @paper_size = v.to_i
+          RestrictionValidator.validate(:paper_size, 1..118, v)
+          @paper_size = v
         end
 
         #: (untyped v) -> void
         def scale=(v)
           Caxlsx.validate_scale_10_400(v)
-          @scale = v.to_i
+          @scale = v
         end
 
         #: (untyped v) -> void
         def fit_to_width=(v)
           Caxlsx.validate_unsigned_int(v)
-          @fit_to_width = v.to_i
+          @fit_to_width = v
         end
         alias fitToWidth= fit_to_width=
 
         #: (untyped v) -> void
         def fit_to_height=(v)
           Caxlsx.validate_unsigned_int(v)
-          @fit_to_height = v.to_i
+          @fit_to_height = v
         end
         alias fitToHeight= fit_to_height=
 
         #: (untyped v) -> void
         def paper_width=(v)
           Caxlsx.validate_number_with_unit(v)
-          @paper_width = v.to_s
+          @paper_width = v
         end
 
         #: (untyped v) -> void
         def paper_height=(v)
           Caxlsx.validate_number_with_unit(v)
-          @paper_height = v.to_s
+          @paper_height = v
         end
 
         #: () -> bool
@@ -233,23 +232,14 @@ module Xlsxrb
         # @return [Array[Integer]]
         #: (?Hash[Symbol, untyped] options) -> Array[Integer]
         def fit_to(options = {})
-          self.fit_to_width = (options[:width] || 999).to_i
-          self.fit_to_height = (options[:height] || 999).to_i
+          self.fit_to_width = options[:width] || 999
+          self.fit_to_height = options[:height] || 999
           [@fit_to_width || 999, @fit_to_height || 999]
         end
 
         #: (?String str) -> String
         def to_xml_string(str = +"")
-          attrs = +""
-          attrs << %( fitToWidth="#{@fit_to_width}") if @fit_to_width
-          attrs << %( fitToHeight="#{@fit_to_height}") if @fit_to_height
-          attrs << %( orientation="#{@orientation}") if @orientation
-          attrs << %( paperSize="#{@paper_size}") if @paper_size
-          attrs << %( scale="#{@scale}") if @scale
-          attrs << %( paperWidth="#{@paper_width}") if @paper_width
-          attrs << %( paperHeight="#{@paper_height}") if @paper_height
-          str << "<pageSetup#{attrs}/>"
-          str
+          serialized_tag("pageSetup", str)
         end
 
         #: () -> Hash[Symbol, untyped]
@@ -292,30 +282,30 @@ module Xlsxrb
         #: (untyped v) -> void
         def grid_lines=(v)
           Caxlsx.validate_boolean(v)
-          @grid_lines = Caxlsx.booleanize(v)
+          @grid_lines = v
         end
 
         #: (untyped v) -> void
         def headings=(v)
           Caxlsx.validate_boolean(v)
-          @headings = Caxlsx.booleanize(v)
+          @headings = v
         end
 
         #: (untyped v) -> void
         def horizontal_centered=(v)
           Caxlsx.validate_boolean(v)
-          @horizontal_centered = Caxlsx.booleanize(v)
+          @horizontal_centered = v
         end
 
         #: (untyped v) -> void
         def vertical_centered=(v)
           Caxlsx.validate_boolean(v)
-          @vertical_centered = Caxlsx.booleanize(v)
+          @vertical_centered = v
         end
 
         #: (?String str) -> String
         def to_xml_string(str = +"")
-          attrs = %(gridLines="#{@grid_lines ? 1 : 0}" headings="#{@headings ? 1 : 0}" horizontalCentered="#{@horizontal_centered ? 1 : 0}" verticalCentered="#{@vertical_centered ? 1 : 0}")
+          attrs = %(gridLines="#{Caxlsx.booleanize(@grid_lines) ? 1 : 0}" headings="#{Caxlsx.booleanize(@headings) ? 1 : 0}" horizontalCentered="#{Caxlsx.booleanize(@horizontal_centered) ? 1 : 0}" verticalCentered="#{Caxlsx.booleanize(@vertical_centered) ? 1 : 0}")
           str << "<printOptions #{attrs}/>"
           str
         end
@@ -323,10 +313,10 @@ module Xlsxrb
         #: () -> Hash[Symbol, bool]
         def to_xlsxrb_hash
           {
-            grid_lines: @grid_lines,
-            headings: @headings,
-            horizontal_centered: @horizontal_centered,
-            vertical_centered: @vertical_centered
+            grid_lines: Caxlsx.booleanize(@grid_lines),
+            headings: Caxlsx.booleanize(@headings),
+            horizontal_centered: Caxlsx.booleanize(@horizontal_centered),
+            vertical_centered: Caxlsx.booleanize(@vertical_centered)
           }
         end
       end
