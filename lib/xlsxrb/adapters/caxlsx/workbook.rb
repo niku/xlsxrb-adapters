@@ -563,16 +563,15 @@ module Xlsxrb
                     }.compact
                   end
                 end
-          merged_unmapped = {}
           wb_props = {}
           wb_props[:date1904] = true if date1904
+          wb_view = {}
           if (view = @views&.first)
-            wb_props[:active_sheet] = view.active_tab unless view.active_tab.nil?
-            wb_props[:first_sheet] = view.first_sheet unless view.first_sheet.nil?
-            wb_props[:show_sheet_tabs] = view.show_sheet_tabs unless view.show_sheet_tabs.nil?
-            wb_props[:tab_ratio] = view.tab_ratio unless view.tab_ratio.nil?
+            wb_view[:active_sheet_index] = view.active_tab unless view.active_tab.nil?
+            wb_view[:first_sheet_index] = view.first_sheet unless view.first_sheet.nil?
+            wb_view[:show_sheet_tabs] = view.show_sheet_tabs unless view.show_sheet_tabs.nil?
+            wb_view[:tab_ratio] = view.tab_ratio unless view.tab_ratio.nil?
           end
-          merged_unmapped[:workbook_properties] = wb_props unless wb_props.empty?
 
           sst_strings = if use_shared_strings
                           shared_strings.unique_cells.keys.map(&:to_s)
@@ -584,8 +583,10 @@ module Xlsxrb
             sheets: elements_sheets,
             shared_strings: sst_strings,
             styles: styles_hash,
-            unmapped_data: merged_unmapped,
-            defined_names: dns
+            workbook_properties: wb_props.empty? ? nil : wb_props,
+            workbook_view: wb_view.empty? ? nil : wb_view,
+            defined_names: dns,
+            date1904: date1904 ? true : false
           )
         end
       end

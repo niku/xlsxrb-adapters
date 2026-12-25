@@ -298,12 +298,24 @@ module Xlsxrb
         # : () -> Xlsxrb::Elements::Workbook
         def to_xlsxrb: () -> Xlsxrb::Elements::Workbook
 
-        # Merges the RubyXL-style calc and view settings into xlsxrb workbook properties.
+        # Merges the RubyXL-style workbook settings into xlsxrb workbook properties.
         #
         # @param base [Hash, nil] Workbook properties read from the source file.
         # @return [Hash]
         # : (Hash[Symbol, untyped]? base) -> Hash[Symbol, untyped]
         def workbook_properties_for_xlsxrb: (Hash[Symbol, untyped]? base) -> Hash[Symbol, untyped]
+
+        # Builds xlsxrb workbook view settings from RubyXL book views.
+        #
+        # @return [Hash]
+        # : () -> Hash[Symbol, untyped]
+        def workbook_view_for_xlsxrb: () -> Hash[Symbol, untyped]
+
+        # Builds xlsxrb calculation properties from RubyXL calc_pr.
+        #
+        # @return [Hash]
+        # : () -> Hash[Symbol, untyped]
+        def calc_properties_for_xlsxrb: () -> Hash[Symbol, untyped]
 
         # Writes workbook out to an XLSX file.
         # Trims sheet names exceeding 31 characters to 31 characters as per Excel compatibility.

@@ -212,6 +212,7 @@ module Xlsxrb
             return nil if value.nil?
 
             begin
+              return Xlsxrb.date_to_serial(value, date1904: date1904).to_f if value.instance_of?(Date)
               return Xlsxrb.time_to_serial(value, date1904: date1904) if value.is_a?(Time) || value.is_a?(Date)
             rescue ArgumentError
               return nil

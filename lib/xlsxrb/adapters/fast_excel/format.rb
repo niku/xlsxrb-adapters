@@ -434,7 +434,7 @@ module Xlsxrb
             bold: [true, 1].include?(self[:bold]) || nil,
             italic: [true, 1].include?(self[:italic]) || nil,
             underline: u_val,
-            vert_align: s_val,
+            vertical_align: s_val,
             strike: [true, 1].include?(self[:font_strikeout]) || nil,
             color: color_hex
           }.compact

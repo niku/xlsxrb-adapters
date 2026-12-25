@@ -215,7 +215,7 @@ module Xlsxrb
           font[:italic] = @i unless @i.nil?
           font[:strike] = @strike unless @strike.nil?
           font[:underline] = @u unless @u.nil?
-          font[:vert_align] = @vertAlign unless @vertAlign.nil?
+          font[:vertical_align] = @vertAlign unless @vertAlign.nil?
           font[:size] = @sz unless @sz.nil?
           font[:color] = @color&.rgb unless @color.nil?
           font[:name] = @font_name unless @font_name.nil?
@@ -243,17 +243,29 @@ module Xlsxrb
           font = xlsxrb_run.respond_to?(:font) ? xlsxrb_run.font : xlsxrb_run[:font]
           opts = {}
           if font
-            opts[:b] = font[:bold] if font.key?(:bold)
-            opts[:i] = font[:italic] if font.key?(:italic)
-            opts[:strike] = font[:strike] if font.key?(:strike)
-            opts[:u] = font[:underline] if font.key?(:underline)
-            opts[:vertAlign] = font[:vert_align] if font.key?(:vert_align)
-            sz_val = font[:sz] || font[:size]
+            font_h = font.is_a?(Hash) ? font : font.to_h
+            opts[:b] = font_h[:bold] if font_h.key?(:bold)
+            opts[:i] = font_h[:italic] if font_h.key?(:italic)
+            opts[:strike] = font_h[:strike] if font_h.key?(:strike)
+            opts[:u] = font_h[:underline] if font_h.key?(:underline)
+            vert = font_h.key?(:vertical_align) ? font_h[:vertical_align] : font_h[:vert_align]
+            opts[:vertAlign] = vert unless vert.nil?
+            sz_val = font_h[:size] || font_h[:sz]
             opts[:sz] = sz_val unless sz_val.nil?
-            opts[:color] = Color.new(rgb: font[:color]) if font.key?(:color)
-            opts[:font_name] = font[:name] if font.key?(:name)
-            opts[:family] = font[:family] if font.key?(:family)
-            opts[:scheme] = font[:scheme] if font.key?(:scheme)
+            if font_h.key?(:color)
+              color_val = font_h[:color]
+              rgb = if color_val.is_a?(Hash)
+                      color_val[:rgb]
+                    elsif color_val.respond_to?(:rgb)
+                      color_val.rgb
+                    else
+                      color_val
+                    end
+              opts[:color] = Color.new(rgb: rgb) if rgb
+            end
+            opts[:font_name] = font_h[:name] if font_h.key?(:name)
+            opts[:family] = font_h[:family] if font_h.key?(:family)
+            opts[:scheme] = font_h[:scheme] if font_h.key?(:scheme)
           end
           new(text.to_s, opts)
         end

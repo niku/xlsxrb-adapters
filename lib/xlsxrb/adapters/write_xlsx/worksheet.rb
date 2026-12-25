@@ -34,6 +34,33 @@ module Xlsxrb
           color_scale colors data_bar color icon_set icon_style pivot
         ].freeze #: Array[Symbol]
 
+        # Maps write_xlsx icon set names to canonical xlsxrb Symbols.
+        ICON_STYLE_MAP = {
+          "3_arrows" => :three_arrows,
+          "3_arrows_gray" => :three_arrows_gray,
+          "3_flags" => :three_flags,
+          "3_traffic_lights" => :three_traffic_lights1,
+          "3_traffic_lights1" => :three_traffic_lights1,
+          "3_traffic_lights_rimmed" => :three_traffic_lights2,
+          "3_traffic_lights2" => :three_traffic_lights2,
+          "3_signs" => :three_signs,
+          "3_symbols_circled" => :three_symbols,
+          "3_symbols" => :three_symbols,
+          "3_symbols_uncircled" => :three_symbols2,
+          "3_symbols2" => :three_symbols2,
+          "4_arrows" => :four_arrows,
+          "4_arrows_gray" => :four_arrows_gray,
+          "4_red_to_black" => :four_red_to_black,
+          "4_ratings" => :four_rating,
+          "4_rating" => :four_rating,
+          "4_traffic_lights" => :four_traffic_lights,
+          "5_arrows" => :five_arrows,
+          "5_arrows_gray" => :five_arrows_gray,
+          "5_ratings" => :five_rating,
+          "5_rating" => :five_rating,
+          "5_quarters" => :five_quarters
+        }.freeze #: Hash[String, Symbol]
+
         # Record representing a single cell entry in the worksheet
         CellRecord = Struct.new(
           :value,
@@ -1128,21 +1155,19 @@ module Xlsxrb
             )
           end
 
-          facade_meta = {}
-          facade_meta[:merge_cells] = @merge.map { |m| "#{xl_rowcol_to_cell(m[0], m[1])}:#{xl_rowcol_to_cell(m[2], m[3])}" } unless @merge.empty?
-          facade_meta[:auto_filter] = @autofilter_ref if @autofilter_ref
-          facade_meta[:page_margins] = @page_margins.compact unless @page_margins.empty?
-          facade_meta[:page_setup] = @page_setup.compact unless @page_setup.empty?
-          facade_meta[:header_footer] = @header_footer.compact unless @header_footer.empty?
-          facade_meta[:print_options] = @print_options.compact unless @print_options.empty?
-          facade_meta[:tables] = @tables unless @tables.empty?
+          merged_cells_data = @merge.map { |m| "#{xl_rowcol_to_cell(m[0], m[1])}:#{xl_rowcol_to_cell(m[2], m[3])}" } unless @merge.empty?
+          auto_filter_data = @autofilter_ref
+          page_margins_data = @page_margins.compact unless @page_margins.empty?
+          page_setup_data = @page_setup.compact.except(:fit_to_page) unless @page_setup.empty?
+          header_footer_data = @header_footer.compact unless @header_footer.empty?
+          print_options_data = @print_options.compact unless @print_options.empty?
+          tables_data = @tables unless @tables.empty?
 
           hl_hash = {}
           @hyperlinks.each do |h|
             ref = h[:ref] || h[:cell]
             hl_hash[ref] = { url: h[:url], display: h[:display], tooltip: h[:tooltip], location: h[:location] }.compact
           end
-          facade_meta[:hyperlinks] = @hyperlinks unless @hyperlinks.empty?
 
           pt = nil
           if @repeat_rows || @repeat_cols
@@ -1170,7 +1195,7 @@ module Xlsxrb
             end
 
             {
-              type: type,
+              type: type.to_sym,
               sparklines: sparklines,
               high: [true, 1].include?(param[:high_point] || param[:high]) || nil,
               low: [true, 1].include?(param[:low_point] || param[:low]) || nil,
@@ -1193,20 +1218,31 @@ module Xlsxrb
 
           view_props = {}
           view_props[:show_grid_lines] = false if @hide_gridlines
-          view_props[:show_row_col_headers] = false if @hide_row_col_headers
+          view_props[:show_row_column_headers] = false if @hide_row_col_headers
           view_props[:show_zeros] = false if @hide_zero
           view_props[:right_to_left] = true if @right_to_left
           view_props[:zoom_scale] = @zoom if @zoom
           view_props[:tab_selected] = true if @selected
 
+          freeze_pane_data = nil
+          split_pane_data = nil
           if @panes
             r, c, _tr, _lc, type = @panes
-            view_props[:pane] = {
-              state: type == 2 ? :split : :frozen,
-              x_split: c,
-              y_split: r,
-              top_left_cell: @top_left_cell
-            }.compact
+            if type == 2
+              split_pane_data = {
+                state: :split,
+                x_split: c,
+                y_split: r,
+                top_left_cell: @top_left_cell
+              }.compact
+            else
+              freeze_pane_data = {
+                state: :frozen,
+                column: c,
+                row: r,
+                top_left_cell: @top_left_cell
+              }.compact
+            end
           end
 
           selection_data = if @selections && !@selections.empty?
@@ -1218,26 +1254,17 @@ module Xlsxrb
                                }.compact
                              end
                            end
-          view_props[:selection] = selection_data if selection_data
-          facade_meta[:selection] = selection_data if selection_data
 
-          facade_meta[:views] = [view_props] unless view_props.empty?
-          sheet_view_props = view_props.except(:pane, :selection)
+          sheet_view_props = view_props
 
           sheet_props = {}
           sheet_props[:code_name] = @vba_codename if @vba_codename
           sheet_props[:fit_to_page] = true if @page_setup[:fit_to_page]
-          if @outline_settings
-            sheet_props[:outline_properties] = @outline_settings
-            sheet_props.merge!(@outline_settings)
-          end
+          sheet_props.merge!(@outline_settings) if @outline_settings
 
           if @tab_color
             hex_color = Colors.to_hex(@tab_color)
-            if hex_color
-              facade_meta[:tab_color] = hex_color
-              sheet_props[:tab_color] = hex_color
-            end
+            sheet_props[:tab_color] = hex_color if hex_color
           end
 
           ignored_errors_data = if @ignore_errors && !@ignore_errors.empty?
@@ -1282,15 +1309,23 @@ module Xlsxrb
             rows: elements_rows,
             columns: cols_data,
             charts: charts_data,
+            tables: tables_data,
             conditional_formats: @cond_formats.empty? ? nil : @cond_formats,
             data_validations: @data_validations,
-            unmapped_data: facade_meta,
+            merged_cells: merged_cells_data,
+            auto_filter: auto_filter_data,
+            page_margins: page_margins_data,
+            page_setup: page_setup_data,
+            header_footer: header_footer_data,
+            print_options: print_options_data,
             state: @hidden ? :hidden : :visible,
             hyperlinks: hl_hash,
             print_area: @clean_print_area,
             print_titles: pt,
             sparkline_groups: sparkline_groups_data,
             sheet_view: sheet_view_props.empty? ? nil : sheet_view_props,
+            freeze_pane: freeze_pane_data,
+            split_pane: split_pane_data,
             selection: selection_data,
             sheet_properties: sheet_props.empty? ? nil : sheet_props,
             ignored_errors: ignored_errors_data || [],
@@ -1586,40 +1621,40 @@ module Xlsxrb
           dv = opts.slice(*XLSXRB_DATA_VALIDATION_KEYS)
 
           type_map = {
-            "integer" => "whole",
-            "length" => "textLength",
-            "list" => "list",
-            "decimal" => "decimal",
-            "date" => "date",
-            "time" => "time",
-            "custom" => "custom",
-            "any" => "none"
+            "integer" => :whole,
+            "length" => :text_length,
+            "list" => :list,
+            "decimal" => :decimal,
+            "date" => :date,
+            "time" => :time,
+            "custom" => :custom,
+            "any" => :none
           }
           if opts[:validate]
             val_type = opts[:validate].to_s.downcase
-            dv[:type] = type_map[val_type] || opts[:validate].to_s
+            dv[:type] = type_map[val_type] || normalize_ooxml_enum(opts[:validate])
           end
 
           op_map = {
-            "between" => "between",
-            "not between" => "notBetween",
-            "equal to" => "equal",
-            "==" => "equal",
-            "=" => "equal",
-            "not equal to" => "notEqual",
-            "!=" => "notEqual",
-            "greater than" => "greaterThan",
-            ">" => "greaterThan",
-            "less than" => "lessThan",
-            "<" => "lessThan",
-            "greater than or equal to" => "greaterThanOrEqual",
-            ">=" => "greaterThanOrEqual",
-            "less than or equal to" => "lessThanOrEqual",
-            "<=" => "lessThanOrEqual"
+            "between" => :between,
+            "not between" => :not_between,
+            "equal to" => :equal,
+            "==" => :equal,
+            "=" => :equal,
+            "not equal to" => :not_equal,
+            "!=" => :not_equal,
+            "greater than" => :greater_than,
+            ">" => :greater_than,
+            "less than" => :less_than,
+            "<" => :less_than,
+            "greater than or equal to" => :greater_than_or_equal,
+            ">=" => :greater_than_or_equal,
+            "less than or equal to" => :less_than_or_equal,
+            "<=" => :less_than_or_equal
           }
           if opts[:criteria]
             op_key = opts[:criteria].to_s.downcase
-            dv[:operator] = op_map[op_key] || opts[:criteria].to_s
+            dv[:operator] = op_map[op_key] || normalize_ooxml_enum(opts[:criteria])
           end
 
           vals = opts[:value] || opts[:source]
@@ -1633,14 +1668,33 @@ module Xlsxrb
           dv[:formula2] = opts[:maximum].to_s if opts[:maximum] && !dv[:formula2]
           dv[:allow_blank] = [1, true].include?(opts[:ignore_blank]) unless opts[:ignore_blank].nil?
           dv[:hide_drop_down] = true if [0, false].include?(opts[:dropdown]) || opts[:show_drop_down] || opts[:show_dropdown] || opts[:hide_drop_down]
-          dv[:ime_mode] = (opts[:ime_mode] || opts[:imeMode]).to_s if opts[:ime_mode] || opts[:imeMode]
+          dv[:ime_mode] = normalize_ooxml_enum(opts[:ime_mode] || opts[:imeMode]) if opts[:ime_mode] || opts[:imeMode]
           dv[:prompt_title] = opts[:input_title].to_s if opts[:input_title] && !dv[:prompt_title]
           dv[:prompt] = opts[:input_message].to_s if opts[:input_message] && !dv[:prompt]
           dv[:error_title] = opts[:error_title].to_s if opts[:error_title] && !dv[:error_title]
           dv[:error] = opts[:error_message].to_s if opts[:error_message] && !dv[:error]
-          dv[:error_style] = opts[:error_type].to_s if opts[:error_type] && !dv[:error_style]
+          dv[:error_style] = normalize_ooxml_enum(opts[:error_type]) if opts[:error_type] && !dv[:error_style]
 
           dv
+        end
+
+        # @param val [Object]
+        # @return [Symbol, nil]
+        #: (untyped val) -> Symbol?
+        def normalize_ooxml_enum(val)
+          return nil if val.nil?
+
+          val.to_s.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase.to_sym
+        end
+
+        # @param val [Object]
+        # @return [Symbol, nil]
+        #: (untyped val) -> Symbol?
+        def normalize_icon_style(val)
+          return nil if val.nil?
+
+          key = val.to_s.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase
+          ICON_STYLE_MAP[key] || key.to_sym
         end
 
         # @param opts [Hash]
@@ -1649,13 +1703,13 @@ module Xlsxrb
         def normalize_write_xlsx_conditional_formatting(opts)
           cf = opts.dup
 
+          type_str = opts[:type]&.to_s
           if opts[:type]
-            type_str = opts[:type].to_s
             case type_str
-            when "cell" then cf[:type] = :cellIs
+            when "cell" then cf[:type] = :cell_is
             when "time_period"
               cf[:type] = :time_period
-              cf[:time_period] = opts[:criteria] if opts[:criteria]
+              cf[:time_period] = normalize_ooxml_enum(opts[:criteria]) if opts[:criteria]
             when "duplicate" then cf[:type] = :duplicate_values
             when "unique" then cf[:type] = :unique_values
             when "top", "bottom"
@@ -1685,32 +1739,32 @@ module Xlsxrb
               cf[:colors] = [opts[:min_color], opts[:mid_color], opts[:max_color]].compact
             when "icon_set"
               cf[:type] = :icon_set
-              cf[:icon_style] = opts[:icon_style]
+              cf[:icon_style] = normalize_icon_style(opts[:icon_style])
             else
-              cf[:type] = opts[:type]
+              cf[:type] = normalize_ooxml_enum(opts[:type])
             end
           end
 
           op_map = {
-            "between" => "between",
-            "not between" => "notBetween",
-            "equal to" => "equal",
-            "==" => "equal",
-            "=" => "equal",
-            "not equal to" => "notEqual",
-            "!=" => "notEqual",
-            "greater than" => "greaterThan",
-            ">" => "greaterThan",
-            "less than" => "lessThan",
-            "<" => "lessThan",
-            "greater than or equal to" => "greaterThanOrEqual",
-            ">=" => "greaterThanOrEqual",
-            "less than or equal to" => "lessThanOrEqual",
-            "<=" => "lessThanOrEqual"
+            "between" => :between,
+            "not between" => :not_between,
+            "equal to" => :equal,
+            "==" => :equal,
+            "=" => :equal,
+            "not equal to" => :not_equal,
+            "!=" => :not_equal,
+            "greater than" => :greater_than,
+            ">" => :greater_than,
+            "less than" => :less_than,
+            "<" => :less_than,
+            "greater than or equal to" => :greater_than_or_equal,
+            ">=" => :greater_than_or_equal,
+            "less than or equal to" => :less_than_or_equal,
+            "<=" => :less_than_or_equal
           }
-          if opts[:criteria]
+          if opts[:criteria] && !%w[time_period top bottom average].include?(type_str)
             op_key = opts[:criteria].to_s.downcase
-            cf[:operator] = op_map[op_key] || opts[:criteria]
+            cf[:operator] = op_map[op_key] || normalize_ooxml_enum(opts[:criteria])
           end
 
           cf[:formula] ||= opts[:value].to_s if opts[:value]

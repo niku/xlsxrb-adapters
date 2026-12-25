@@ -187,6 +187,8 @@ module Xlsxrb
           when Date, Time, DateTime
             if workbook
               workbook.date_to_num(@value)
+            elsif @value.instance_of?(Date)
+              Xlsxrb.date_to_serial(@value).to_f
             else
               Xlsxrb.time_to_serial(@value)
             end
@@ -250,7 +252,13 @@ module Xlsxrb
           @value = data
           @raw_value = case data
                        when Date, Time, DateTime
-                         workbook ? workbook.date_to_num(data) : Xlsxrb.time_to_serial(data)
+                         if workbook
+                           workbook.date_to_num(data)
+                         elsif data.instance_of?(Date)
+                           Xlsxrb.date_to_serial(data).to_f
+                         else
+                           Xlsxrb.time_to_serial(data)
+                         end
                        when RichText
                          data.to_s
                        else

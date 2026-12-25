@@ -28,6 +28,8 @@ module Xlsxrb
         #
         # @return [void]
         def close
+          return if @closed
+
           raise ArgumentError, "Workbook must contain at least one sheet (Excel limitation)" if @strict_excel_mode && @sheets.empty? && @current_sheet.nil?
 
           flush_current_sheet
@@ -53,12 +55,15 @@ module Xlsxrb
             app_properties: @app_properties.empty? ? nil : @app_properties,
             custom_properties: @custom_properties.empty? ? nil : @custom_properties,
             workbook_protection: @workbook_protection,
-            workbook_properties: @workbook_properties
+            workbook_properties: @workbook_properties,
+            workbook_view: @workbook_view.empty? ? nil : @workbook_view,
+            calc_properties: @calc_properties.empty? ? nil : @calc_properties
           )
           wb_writer.write_package_parts(@zip)
 
           @zip.close
           @io.close if @owns_io && !@io.closed?
+          @closed = true
         ensure
           cleanup!
         end
@@ -178,7 +183,10 @@ module Xlsxrb
         def add_conditional_formatting(cells, rules)
           rule_list = rules.is_a?(Array) ? rules : [rules]
           rule_list.each do |rule|
-            opts = rule.is_a?(Hash) ? rule : {}
+            opts = rule.is_a?(Hash) ? rule.dup : {}
+            opts[:type] = normalize_ooxml_enum(opts[:type]) if opts.key?(:type)
+            opts[:operator] = normalize_ooxml_enum(opts[:operator]) if opts.key?(:operator)
+            opts[:time_period] = normalize_ooxml_enum(opts[:time_period]) if opts.key?(:time_period)
             @stream_writer.conditional_format(cells, **opts)
           end
         end
@@ -198,8 +206,22 @@ module Xlsxrb
           opts[:error_style] = opts.delete(:errorStyle) if opts.key?(:errorStyle)
           opts[:error_title] = opts.delete(:errorTitle) if opts.key?(:errorTitle)
           opts[:prompt_title] = opts.delete(:promptTitle) if opts.key?(:promptTitle)
+          opts[:ime_mode] = opts.delete(:imeMode) if opts.key?(:imeMode)
+          %i[type operator error_style ime_mode].each do |k|
+            opts[k] = normalize_ooxml_enum(opts[k]) if opts.key?(k)
+          end
           @stream_writer.data_validation(cells, **opts)
         end
+
+        private
+
+        def normalize_ooxml_enum(val)
+          return nil if val.nil?
+
+          val.to_s.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase.to_sym
+        end
+
+        public
 
         # Configures sheet view and freeze panes.
         #

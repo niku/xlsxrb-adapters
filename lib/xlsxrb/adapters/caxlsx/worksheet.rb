@@ -1195,80 +1195,83 @@ module Xlsxrb
             row.to_xlsxrb(r_idx)
           end
 
-          facade_meta = {}
-          facade_meta[:merge_cells] = merged_cells.to_a if @merged_cells && !@merged_cells.empty?
-          facade_meta[:auto_filter] = auto_filter.range if @auto_filter&.range
+          merged_cells_data = merged_cells.to_a if @merged_cells && !@merged_cells.empty?
+          auto_filter_data = auto_filter.range if @auto_filter&.range
 
-          if @page_margins
-            facade_meta[:page_margins] = {
-              left: @page_margins.left,
-              right: @page_margins.right,
-              top: @page_margins.top,
-              bottom: @page_margins.bottom,
-              header: @page_margins.header,
-              footer: @page_margins.footer
-            }.compact
-          end
+          page_margins_data = if @page_margins
+                                {
+                                  left: @page_margins.left,
+                                  right: @page_margins.right,
+                                  top: @page_margins.top,
+                                  bottom: @page_margins.bottom,
+                                  header: @page_margins.header,
+                                  footer: @page_margins.footer
+                                }.compact
+                              end
 
-          if @page_setup
-            facade_meta[:page_setup] = {
-              orientation: @page_setup.orientation,
-              paper_size: @page_setup.paper_size,
-              scale: @page_setup.scale,
-              fit_to_width: @page_setup.fit_to_width,
-              fit_to_height: @page_setup.fit_to_height,
-              fit_to_page: @page_setup.fit_to_page
-            }.compact
-          end
+          page_setup_data = if @page_setup
+                              {
+                                orientation: @page_setup.orientation,
+                                paper_size: @page_setup.paper_size,
+                                scale: @page_setup.scale,
+                                fit_to_width: @page_setup.fit_to_width,
+                                fit_to_height: @page_setup.fit_to_height
+                              }.compact
+                            end
 
-          if @print_options
-            facade_meta[:print_options] = {
-              grid_lines: @print_options.grid_lines,
-              headings: @print_options.headings,
-              horizontal_centered: @print_options.horizontal_centered,
-              vertical_centered: @print_options.vertical_centered
-            }.compact
-          end
+          print_options_data = if @print_options
+                                 {
+                                   grid_lines: @print_options.grid_lines,
+                                   headings: @print_options.headings,
+                                   horizontal_centered: @print_options.horizontal_centered,
+                                   vertical_centered: @print_options.vertical_centered
+                                 }.compact
+                               end
 
-          if @header_footer
-            facade_meta[:header_footer] = {
-              different_first: @header_footer.different_first,
-              different_odd_even: @header_footer.different_odd_even,
-              odd_header: @header_footer.odd_header,
-              odd_footer: @header_footer.odd_footer,
-              even_header: @header_footer.even_header,
-              even_footer: @header_footer.even_footer,
-              first_header: @header_footer.first_header,
-              first_footer: @header_footer.first_footer
-            }.compact
-          end
+          header_footer_data = if @header_footer
+                                 {
+                                   different_first: @header_footer.different_first,
+                                   different_odd_even: @header_footer.different_odd_even,
+                                   odd_header: @header_footer.odd_header,
+                                   odd_footer: @header_footer.odd_footer,
+                                   even_header: @header_footer.even_header,
+                                   even_footer: @header_footer.even_footer,
+                                   first_header: @header_footer.first_header,
+                                   first_footer: @header_footer.first_footer
+                                 }.compact
+                               end
 
-          if @sheet_protection
-            facade_meta[:sheet_protection] = {
-              sheet: @sheet_protection.sheet,
-              objects: @sheet_protection.objects,
-              scenarios: @sheet_protection.scenarios,
-              format_cells: @sheet_protection.format_cells,
-              format_columns: @sheet_protection.format_columns,
-              format_rows: @sheet_protection.format_rows,
-              insert_columns: @sheet_protection.insert_columns,
-              insert_rows: @sheet_protection.insert_rows,
-              insert_hyperlinks: @sheet_protection.insert_hyperlinks,
-              delete_columns: @sheet_protection.delete_columns,
-              delete_rows: @sheet_protection.delete_rows,
-              select_locked_cells: @sheet_protection.select_locked_cells,
-              sort: @sheet_protection.sort,
-              auto_filter: @sheet_protection.auto_filter,
-              pivot_tables: @sheet_protection.pivot_tables,
-              select_unlocked_cells: @sheet_protection.select_unlocked_cells,
-              password: @sheet_protection.password
-            }.compact
-          end
+          sheet_protection_data = if @sheet_protection
+                                    sp = @sheet_protection
+                                    {
+                                      sheet: sp.sheet,
+                                      allow_objects: sp.objects.nil? ? nil : !sp.objects,
+                                      allow_scenarios: sp.scenarios.nil? ? nil : !sp.scenarios,
+                                      allow_format_cells: sp.format_cells.nil? ? nil : !sp.format_cells,
+                                      allow_format_columns: sp.format_columns.nil? ? nil : !sp.format_columns,
+                                      allow_format_rows: sp.format_rows.nil? ? nil : !sp.format_rows,
+                                      allow_insert_columns: sp.insert_columns.nil? ? nil : !sp.insert_columns,
+                                      allow_insert_rows: sp.insert_rows.nil? ? nil : !sp.insert_rows,
+                                      allow_insert_hyperlinks: sp.insert_hyperlinks.nil? ? nil : !sp.insert_hyperlinks,
+                                      allow_delete_columns: sp.delete_columns.nil? ? nil : !sp.delete_columns,
+                                      allow_delete_rows: sp.delete_rows.nil? ? nil : !sp.delete_rows,
+                                      allow_select_locked_cells: sp.select_locked_cells.nil? ? nil : !sp.select_locked_cells,
+                                      allow_sort: sp.sort.nil? ? nil : !sp.sort,
+                                      allow_auto_filter: sp.auto_filter.nil? ? nil : !sp.auto_filter,
+                                      allow_pivot_tables: sp.pivot_tables.nil? ? nil : !sp.pivot_tables,
+                                      allow_select_unlocked_cells: sp.select_unlocked_cells.nil? ? nil : !sp.select_unlocked_cells,
+                                      legacy_password_hash: sp.password
+                                    }.compact
+                                  end
 
+          sheet_view_data = nil
+          split_pane_data = nil
+          freeze_pane_data = nil
+          selection_data = nil
           if @sheet_view
-            facade_meta[:sheet_view] = {
+            sheet_view_data = {
               show_grid_lines: @sheet_view.show_grid_lines,
-              show_row_col_headers: @sheet_view.show_row_col_headers,
+              show_row_column_headers: @sheet_view.show_row_col_headers,
               show_ruler: @sheet_view.show_ruler,
               show_outline_symbols: @sheet_view.show_outline_symbols,
               view: @sheet_view.view,
@@ -1278,7 +1281,7 @@ module Xlsxrb
             pane = @sheet_view.instance_variable_get(:@pane)
             if pane
               if %w[split frozenSplit].include?(pane.state)
-                facade_meta[:split_pane] = {
+                split_pane_data = {
                   x_split: pane.x_split,
                   y_split: pane.y_split,
                   top_left_cell: pane.top_left_cell,
@@ -1286,7 +1289,7 @@ module Xlsxrb
                   state: pane.state
                 }.compact
               else
-                facade_meta[:freeze_pane] = {
+                freeze_pane_data = {
                   column: pane.x_split,
                   row: pane.y_split,
                   top_left_cell: pane.top_left_cell,
@@ -1296,7 +1299,7 @@ module Xlsxrb
               end
             end
             if @sheet_view.selections && !@sheet_view.selections.empty?
-              facade_meta[:selection] = @sheet_view.selections.each_value.map do |sel|
+              selection_data = @sheet_view.selections.each_value.map do |sel|
                 {
                   pane: sel.pane,
                   active_cell: sel.active_cell,
@@ -1315,7 +1318,7 @@ module Xlsxrb
                             sqref: sqref,
                             type: rule.type,
                             operator: rule.operator,
-                            formula: rule.formula,
+                            formulas: rule.formula ? Array(rule.formula) : nil,
                             dxf_id: rule.dxfId,
                             priority: rule.priority,
                             stop_if_true: rule.stopIfTrue,
@@ -1387,9 +1390,6 @@ module Xlsxrb
                       []
                     end
 
-          facade_meta[:data_validations] = dv_data if dv_data && !dv_data.empty?
-          facade_meta[:conditional_formatting] = cf_data if cf_data && !cf_data.empty?
-
           sheet_comments = if @worksheet_comments&.has_comments?
                              @worksheet_comments.comments.map do |c|
                                { ref: c.ref, author: c.author, text: c.text }
@@ -1406,30 +1406,30 @@ module Xlsxrb
                                []
                              end
 
-          if @worksheet_drawing&.has_drawing?
-            drw = @worksheet_drawing.drawing
-            if drw
-              facade_meta[:images] = drw.images.map do |img|
-                raw_data = if img.image_src && File.file?(img.image_src)
-                             File.binread(img.image_src)
-                           else
-                             +""
-                           end
-                img_ext = img.image_src ? File.extname(img.image_src).delete_prefix(".").downcase : "png"
-                img_ext = "png" if img_ext.empty?
-                {
-                  image_src: img.image_src,
-                  name: img.name,
-                  descr: img.descr,
-                  width: img.width,
-                  height: img.height,
-                  start_at: [img.anchor.from.col, img.anchor.from.row],
-                  file_data: raw_data,
-                  ext: img_ext
-                }.compact
-              end
-            end
-          end
+          images_data = if @worksheet_drawing&.has_drawing? && (drw = @worksheet_drawing.drawing)
+                          drw.images.map do |img|
+                            raw_data = if img.image_src && File.file?(img.image_src)
+                                         File.binread(img.image_src)
+                                       else
+                                         +""
+                                       end
+                            img_ext = img.image_src ? File.extname(img.image_src).delete_prefix(".").downcase : "png"
+                            img_ext = "png" if img_ext.empty?
+                            fname = img.image_src ? File.basename(img.image_src) : "image.#{img_ext}"
+                            mime = Xlsxrb::Elements::Image::MIME_TYPES[img_ext] || "image/png"
+                            Xlsxrb::Elements::Image.new(
+                              filename: fname,
+                              name: img.name,
+                              description: img.descr,
+                              content_type: mime,
+                              data: raw_data,
+                              from_column: img.anchor.from.col,
+                              from_row: img.anchor.from.row,
+                              width_emu: img.width ? (img.width * 9525).round : nil,
+                              height_emu: img.height ? (img.height * 9525).round : nil
+                            )
+                          end
+                        end
 
           cols_data = if @column_info.nil? || @column_info.empty?
                         []
@@ -1467,10 +1467,6 @@ module Xlsxrb
                         else
                           []
                         end
-          facade_meta[:tables] = tables_data unless tables_data.empty?
-
-          merged_unmapped = {}
-          merged_unmapped[:facade] = facade_meta unless facade_meta.empty?
 
           drw = @worksheet_drawing&.drawing
           charts_data = drw ? drw.charts.map(&:to_chart_options) : []
@@ -1485,12 +1481,9 @@ module Xlsxrb
           sheet_props[:fit_to_page] = true if fit_to_page?
           outline_source = @sheet_pr&.instance_variable_get(:@outline_pr) || @outline_pr
           if outline_source
-            outline_opts = {
-              summary_below: outline_source.summary_below,
-              summary_right: outline_source.summary_right,
-              apply_styles: outline_source.apply_styles
-            }.compact
-            sheet_props[:outline_properties] = outline_opts unless outline_opts.empty?
+            sheet_props[:summary_below] = outline_source.summary_below unless outline_source.summary_below.nil?
+            sheet_props[:summary_right] = outline_source.summary_right unless outline_source.summary_right.nil?
+            sheet_props[:apply_styles] = outline_source.apply_styles unless outline_source.apply_styles.nil?
           end
           sheet_props[:show_outline_symbols] = @sheet_view.show_outline_symbols if @sheet_view&.show_outline_symbols
 
@@ -1502,16 +1495,23 @@ module Xlsxrb
             tables: tables_data,
             conditional_formats: cf_data,
             data_validations: dv_data,
-            unmapped_data: merged_unmapped,
+            merged_cells: merged_cells_data,
+            auto_filter: auto_filter_data,
+            page_margins: page_margins_data,
+            page_setup: page_setup_data,
+            print_options: print_options_data,
+            header_footer: header_footer_data,
+            sheet_protection: sheet_protection_data,
+            images: images_data,
             state: state,
             comments: sheet_comments,
             hyperlinks: sheet_hyperlinks,
             date1904: date1904?,
             dimension: dim_str,
-            sheet_view: facade_meta[:sheet_view],
-            freeze_pane: facade_meta[:freeze_pane],
-            split_pane: facade_meta[:split_pane],
-            selection: facade_meta[:selection],
+            sheet_view: sheet_view_data,
+            freeze_pane: freeze_pane_data,
+            split_pane: split_pane_data,
+            selection: selection_data,
             sheet_properties: sheet_props.empty? ? nil : sheet_props
           )
         end

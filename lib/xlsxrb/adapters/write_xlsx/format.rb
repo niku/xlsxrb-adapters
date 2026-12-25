@@ -614,11 +614,11 @@ module Xlsxrb
         def to_style_hash
           f = {
             name: @font || "Calibri",
-            sz: @size || 11,
+            size: @size || 11,
             bold: bold? || nil,
             italic: italic? || nil,
             underline: resolve_underline,
-            vert_align: resolve_script,
+            vertical_align: resolve_script,
             strike: strikeout? || nil,
             color: Colors.to_hex(@font_color)
           }.compact
@@ -663,11 +663,11 @@ module Xlsxrb
         def to_font_hash
           {
             name: @font,
-            sz: @size,
+            size: @size,
             bold: bold? || nil,
             italic: italic? || nil,
             underline: resolve_underline,
-            vert_align: resolve_script,
+            vertical_align: resolve_script,
             strike: strikeout? || nil,
             color: Colors.to_hex(@font_color)
           }.compact
@@ -681,11 +681,11 @@ module Xlsxrb
         def explicit_font_hash
           h = {}
           h[:name] = @font if @font && @font != "Calibri"
-          h[:sz] = @size if @size && @size != 11
+          h[:size] = @size if @size && @size != 11
           h[:bold] = true if bold?
           h[:italic] = true if italic?
           h[:underline] = resolve_underline if underline?
-          h[:vert_align] = resolve_script if resolve_script
+          h[:vertical_align] = resolve_script if resolve_script
           h[:strike] = strikeout? if strikeout?
           h[:color] = Colors.to_hex(@font_color) if @font_color
           h

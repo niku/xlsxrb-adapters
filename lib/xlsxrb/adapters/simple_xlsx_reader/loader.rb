@@ -511,7 +511,7 @@ module Xlsxrb
           #: (untyped file) -> Array[String]
           def self.parse(file)
             xml = file.respond_to?(:read) ? file.read : file.to_s
-            Xlsxrb::Ooxml::SharedStringsParser.parse(xml)
+            Xlsxrb::Ooxml::SharedStringsParser.parse(xml).map { |s| s&.to_s }
           end
         end
 

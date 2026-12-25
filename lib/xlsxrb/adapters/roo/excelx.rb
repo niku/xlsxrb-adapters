@@ -484,7 +484,7 @@ module Xlsxrb
                 style_index: cell_obj.style,
                 hyperlink: hl,
                 comment: cm,
-                format_code: fmt,
+                number_format: fmt,
                 raw_value: raw_v,
                 date1904: date1904_active
               )

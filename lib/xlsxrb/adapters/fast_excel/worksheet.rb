@@ -858,51 +858,56 @@ module Xlsxrb
             )
           end
 
-          facade_meta = {}
-          facade_meta[:merge_cells] = @merged_ranges unless @merged_ranges.empty?
-          facade_meta[:auto_filter] = @autofilter_range if @autofilter_range
+          merged_cells_data = @merged_ranges unless @merged_ranges.empty?
+          auto_filter_data = @autofilter_range
 
-          if @freeze_panes
-            facade_meta[:freeze_pane] = {
-              x_split: @freeze_panes[:col],
-              y_split: @freeze_panes[:row],
-              state: :frozen
-            }
-          elsif @split_panes
-            facade_meta[:split_pane] = {
-              vertical: @split_panes[:vertical],
-              horizontal: @split_panes[:horizontal]
-            }
-          end
+          freeze_pane_data = if @freeze_panes
+                               {
+                                 column: @freeze_panes[:col],
+                                 row: @freeze_panes[:row],
+                                 state: :frozen
+                               }
+                             end
+          split_pane_data = if !@freeze_panes && @split_panes
+                              {
+                                x_split: @split_panes[:vertical],
+                                y_split: @split_panes[:horizontal],
+                                state: :split
+                              }
+                            end
 
-          facade_meta[:page_margins] = {
+          page_margins_data = {
             left: @struct_fields[:margin_left],
             right: @struct_fields[:margin_right],
             top: @struct_fields[:margin_top],
             bottom: @struct_fields[:margin_bottom]
           }
 
-          if @struct_fields[:print_options_changed] == 1
-            facade_meta[:print_options] = {
-              vertical_centered: @struct_fields[:vcenter] == 1,
-              headings: @struct_fields[:print_headers] == 1
-            }
-          end
+          print_options_data = if @struct_fields[:print_options_changed] == 1
+                                 {
+                                   vertical_centered: @struct_fields[:vcenter] == 1,
+                                   headings: @struct_fields[:print_headers] == 1
+                                 }
+                               end
 
-          facade_meta[:sheet_properties] = { right_to_left: true } if @struct_fields[:right_to_left] == 1
-
-          unmapped = { facade: facade_meta }
+          sheet_view_data = { right_to_left: true } if @struct_fields[:right_to_left] == 1
 
           Xlsxrb::Elements::Worksheet.new(
             name: @name,
             rows: elements_rows,
             columns: cols_data,
-            unmapped_data: unmapped,
             state: @state,
             comments: @comments,
             hyperlinks: @hyperlinks,
             print_area: @print_area,
-            print_titles: @print_titles
+            print_titles: @print_titles,
+            merged_cells: merged_cells_data,
+            auto_filter: auto_filter_data,
+            freeze_pane: freeze_pane_data,
+            split_pane: split_pane_data,
+            page_margins: page_margins_data,
+            print_options: print_options_data,
+            sheet_view: sheet_view_data
           )
         end
 

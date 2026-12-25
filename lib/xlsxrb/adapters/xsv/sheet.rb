@@ -361,7 +361,7 @@ module Xlsxrb
         def compute_bounds
           if @stream_sheet && !@workbook&.trim_empty_rows && @stream_sheet.dimension&.include?(":")
             bounds = @stream_sheet.dimension_bounds
-            return [bounds[:max_row] + 1, bounds[:max_column] + 1] if bounds
+            return [bounds.max_row + 1, bounds.max_column + 1] if bounds
           end
 
           xml = raw_sheet_xml

@@ -1463,24 +1463,14 @@ module Xlsxrb
           sorted_rows = @rows.compact.sort_by(&:index).map(&:to_xlsxrb)
 
           merged_unmapped = @unmapped_data.dup
-          facade_meta = (merged_unmapped[:facade] || {}).dup
+          merged_unmapped.delete(:facade)
           merged_cells_data = if @merged_cells && !@merged_cells.empty?
                                 @merged_cells.map { |mc| mc.ref.to_s }
                               else
                                 base&.merged_cells || []
                               end
-          facade_meta[:merge_cells] = merged_cells_data unless merged_cells_data.empty?
 
-          if @sheet_views && !@sheet_views.empty?
-            facade_meta[:sheet_view] = @sheet_views
-          else
-            facade_meta.delete(:sheet_view)
-          end
-
-          tc_data = base&.threaded_comments || []
-          facade_meta[:threaded_comments] = tc_data unless tc_data.empty?
-
-          merged_unmapped[:facade] = facade_meta unless facade_meta.empty?
+          sheet_view_data = @sheet_views && !@sheet_views.empty? ? @sheet_views : nil
 
           # Convert cols to xlsxrb columns if present
           cols_data = if @cols.empty?
@@ -1537,8 +1527,10 @@ module Xlsxrb
                       base&.conditional_formats || []
                     end
 
-          sheet_props = base ? base.sheet_properties.to_h : {}
+          sheet_props = base ? base.sheet_properties.to_h.dup : {}
           sheet_props.merge!(@sheet_properties) if @sheet_properties
+          sheet_props.delete(:page_setup_properties)
+          sheet_props.delete(:outline_properties)
           if @sheet_pr
             sheet_props[:code_name] = @sheet_pr.code_name if @sheet_pr.code_name
             sheet_props[:tab_color] = @sheet_pr.tab_color if @sheet_pr.tab_color
@@ -1593,7 +1585,14 @@ module Xlsxrb
             print_area: base&.print_area,
             print_titles: base&.print_titles,
             freeze_pane: base&.freeze_pane,
+            split_pane: base&.split_pane,
+            selection: base&.selection,
+            sheet_view: sheet_view_data,
             sheet_properties: sheet_props.empty? ? nil : sheet_props,
+            filter_columns: base&.filter_columns,
+            sort_state: base&.sort_state,
+            pivot_tables: base&.pivot_tables,
+            header_footer_images: base&.header_footer_images,
             protected_ranges: base&.protected_ranges,
             cell_watches: base&.cell_watches,
             ignored_errors: ie_data,

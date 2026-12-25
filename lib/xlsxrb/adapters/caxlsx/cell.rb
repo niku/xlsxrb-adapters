@@ -392,7 +392,7 @@ module Xlsxrb
                        font[:italic] = @i unless @i.nil?
                        font[:strike] = @strike unless @strike.nil?
                        font[:underline] = @u unless @u.nil?
-                       font[:vert_align] = @vertAlign unless @vertAlign.nil?
+                       font[:vertical_align] = @vertAlign unless @vertAlign.nil?
                        font[:size] = @sz unless @sz.nil?
                        font[:color] = @color&.rgb unless @color.nil?
                        font[:name] = @font_name unless @font_name.nil?

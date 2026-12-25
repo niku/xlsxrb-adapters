@@ -17,6 +17,9 @@ module Xlsxrb
         # Conditional format keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
         XLSXRB_CONDITIONAL_FORMAT_KEYS: Array[Symbol]
 
+        # Maps write_xlsx icon set names to canonical xlsxrb Symbols.
+        ICON_STYLE_MAP: Hash[String, Symbol]
+
         # Record representing a single cell entry in the worksheet
         class CellRecord < Struct[untyped]
           attr_accessor value(): untyped
@@ -454,6 +457,16 @@ module Xlsxrb
         # @return [Hash]
         # : (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
         def normalize_write_xlsx_data_validation: (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
+
+        # @param val [Object]
+        # @return [Symbol, nil]
+        # : (untyped val) -> Symbol?
+        def normalize_ooxml_enum: (untyped val) -> Symbol?
+
+        # @param val [Object]
+        # @return [Symbol, nil]
+        # : (untyped val) -> Symbol?
+        def normalize_icon_style: (untyped val) -> Symbol?
 
         # @param opts [Hash]
         # @return [Hash]

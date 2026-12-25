@@ -323,8 +323,8 @@ module Xlsxrb
 
           mapped_series = @series.map do |s|
             series_hash = s.dup
-            series_hash[:cat_ref] ||= series_hash[:categories]
-            series_hash[:val_ref] ||= series_hash[:values]
+            series_hash[:categories] ||= series_hash.delete(:cat_ref) if series_hash.key?(:cat_ref)
+            series_hash[:values] ||= series_hash.delete(:val_ref) if series_hash.key?(:val_ref)
             series_hash[:secondary_axis] = true if s[:y2_axis] == 1 || s[:y2_axis] == true || s[:axis] == 2 || s[:axis] == :secondary || s[:secondary_axis]
             series_hash
           end
@@ -334,8 +334,8 @@ module Xlsxrb
               comb_type = comb.default_chart_type
               comb.series.each do |s|
                 series_hash = s.dup
-                series_hash[:cat_ref] ||= series_hash[:categories]
-                series_hash[:val_ref] ||= series_hash[:values]
+                series_hash[:categories] ||= series_hash.delete(:cat_ref) if series_hash.key?(:cat_ref)
+                series_hash[:values] ||= series_hash.delete(:val_ref) if series_hash.key?(:val_ref)
                 series_hash[:type] ||= comb_type
                 series_hash[:secondary_axis] = true if s[:y2_axis] == 1 || s[:y2_axis] == true || s[:axis] == 2 || s[:axis] == :secondary || s[:secondary_axis]
                 mapped_series << series_hash

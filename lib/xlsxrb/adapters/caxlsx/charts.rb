@@ -1911,16 +1911,16 @@ module Xlsxrb
               s_title = s.respond_to?(:title) ? s.title : nil
               s_hash[:title] = s_title.is_a?(SeriesTitle) ? s_title.text : s_title.to_s if s_title
               if s.respond_to?(:xData) && s.respond_to?(:yData)
-                s_hash[:cat_ref] = s.xData.is_a?(String) ? s.xData : nil
+                s_hash[:categories] = s.xData.is_a?(String) ? s.xData : nil
                 s_hash[:cat_data] = s.xData if s.xData.is_a?(Array)
-                s_hash[:val_ref] = s.yData.is_a?(String) ? s.yData : nil
+                s_hash[:values] = s.yData.is_a?(String) ? s.yData : nil
                 s_hash[:val_data] = s.yData if s.yData.is_a?(Array)
               else
                 s_labels = s.respond_to?(:labels) ? s.labels : nil
                 s_data = s.respond_to?(:data) ? s.data : nil
-                s_hash[:cat_ref] = s_labels.is_a?(String) ? s_labels : nil
+                s_hash[:categories] = s_labels.is_a?(String) ? s_labels : nil
                 s_hash[:cat_data] = s_labels if s_labels.is_a?(Array)
-                s_hash[:val_ref] = s_data.is_a?(String) ? s_data : nil
+                s_hash[:values] = s_data.is_a?(String) ? s_data : nil
                 s_hash[:val_data] = s_data if s_data.is_a?(Array)
               end
               s_hash

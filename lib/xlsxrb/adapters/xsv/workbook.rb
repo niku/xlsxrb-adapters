@@ -198,7 +198,8 @@ module Xlsxrb
           sst_xml = @zip&.read_entry("xl/sharedStrings.xml")
           return [] unless sst_xml
 
-          Ooxml::SharedStringsParser.parse(sst_xml).map do |str|
+          Ooxml::SharedStringsParser.parse(sst_xml).map do |entry|
+            str = entry.to_s
             next str unless str.include?("&#")
 
             str.gsub(/&#(?:(\d+)|x([0-9a-fA-F]+));/) do

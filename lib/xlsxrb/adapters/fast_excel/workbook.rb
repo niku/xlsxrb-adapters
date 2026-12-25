@@ -326,18 +326,13 @@ module Xlsxrb
 
           elements_sheets = @sheets.map { |ws| ws.to_xlsxrb(style_map) }
 
-          facade_meta = {}
-          facade_meta[:core_properties] = @core_properties unless @core_properties.empty?
-          facade_meta[:app_properties] = @app_properties unless @app_properties.empty?
-          facade_meta[:custom_properties] = @custom_properties unless @custom_properties.empty?
-
-          unmapped = facade_meta.empty? ? {} : { facade: facade_meta }
-
           Xlsxrb::Elements::Workbook.new(
             sheets: elements_sheets,
             styles: styles_def,
             defined_names: @defined_names.empty? ? nil : @defined_names,
-            unmapped_data: unmapped
+            core_properties: @core_properties.empty? ? nil : @core_properties,
+            app_properties: @app_properties.empty? ? nil : @app_properties,
+            custom_properties: @custom_properties.empty? ? nil : @custom_properties
           )
         end
 
@@ -462,7 +457,7 @@ module Xlsxrb
             bold: [1, true].include?(fmt.bold) || nil,
             italic: [1, true].include?(fmt.italic) || nil,
             underline: u_val,
-            vert_align: s_val,
+            vertical_align: s_val,
             strike: [1, true].include?(fmt.font_strikeout) || nil,
             outline: [1, true].include?(fmt.font_outline) || nil,
             shadow: [1, true].include?(fmt.font_shadow) || nil,

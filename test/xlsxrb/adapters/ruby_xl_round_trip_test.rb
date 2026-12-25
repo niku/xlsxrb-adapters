@@ -10,7 +10,7 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
       w.sheet("Template") do |s|
         s.sheet_format(default_row_height: 21.0)
         s.row(%w[202502 202503])
-        s.conditional_format("A1:B1", type: :cell_is, operator: :greaterThan, formula: "15", priority: 1)
+        s.conditional_format("A1:B1", type: :cell_is, operator: :greater_than, formula: "15", priority: 1)
       end
     end
   end
@@ -209,7 +209,7 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
       Xlsxrb.write(path) do |w|
         w.sheet("CF") do |s|
           s.row([10, 20])
-          s.conditional_format("A1:B1", type: :cell_is, operator: :greaterThan, formula: "15", priority: 1, fill_color: "FFBFBFBF")
+          s.conditional_format("A1:B1", type: :cell_is, operator: :greater_than, formula: "15", priority: 1, fill_color: "FFBFBFBF")
         end
       end
 
@@ -237,7 +237,7 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
       assert_equal "WorkbookVBA", wb.workbook_properties.code_name
       ws = wb["Sheet1"]
       assert_equal "WorksheetVBA", ws.sheet_pr.code_name
-      assert_equal "FF00AA", ws.sheet_pr.tab_color
+      assert_equal "FFFF00AA", ws.sheet_pr.tab_color
       assert_equal true, ws.sheet_pr.page_set_up_pr.fit_to_page
 
       # Modify and write back
@@ -248,7 +248,7 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
       reparsed = Xlsxrb::Adapters::RubyXL::Parser.parse(path)
       assert_equal "ModifiedWbVBA", reparsed.workbook_properties.code_name
       assert_equal "ModifiedSheetVBA", reparsed["Sheet1"].sheet_pr.code_name
-      assert_equal "FF00AA", reparsed["Sheet1"].sheet_pr.tab_color
+      assert_equal "FFFF00AA", reparsed["Sheet1"].sheet_pr.tab_color
       assert_equal true, reparsed["Sheet1"].sheet_pr.page_set_up_pr.fit_to_page
     end
   end
@@ -357,8 +357,8 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
     with_tempfile do |path|
       Xlsxrb.write(path) do |w|
         w.sheet("Shared") do |s|
-          s.row([1, 10, s.shared_formula("B1*2", ref: "C1:C2", shared_index: 0, cached_value: 20)])
-          s.row([2, 20, s.shared_formula(shared_index: 0, cached_value: 40)])
+          s.row([1, 10, Xlsxrb.shared_formula("B1*2", ref: "C1:C2", shared_index: 0, cached_value: 20)])
+          s.row([2, 20, Xlsxrb.shared_formula(shared_index: 0, cached_value: 40)])
         end
       end
 

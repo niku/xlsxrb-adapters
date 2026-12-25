@@ -146,7 +146,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     assert_equal true, style.dig(:font, :bold)
     assert_equal true, style.dig(:font, :italic)
     assert_equal "Courier New", style.dig(:font, :name)
-    assert_equal 14, style.dig(:font, :sz)
+    assert_equal 14, style.dig(:font, :size)
     assert_equal "center", style.dig(:alignment, :horizontal)
     assert_equal "center", style.dig(:alignment, :vertical)
     assert_equal 45, style.dig(:alignment, :text_rotation)
@@ -177,8 +177,8 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     assert_equal "bottom", opts[:legend]
     assert_equal 10, opts[:style]
     assert_equal 1, opts[:series].size
-    assert_equal "=Sheet1!$A$2:$A$5", opts[:series].first[:cat_ref]
-    assert_equal "=Sheet1!$B$2:$B$5", opts[:series].first[:val_ref]
+    assert_equal "=Sheet1!$A$2:$A$5", opts[:series].first[:categories]
+    assert_equal "=Sheet1!$B$2:$B$5", opts[:series].first[:values]
 
     # Other subclasses
     assert_instance_of Xlsxrb::Adapters::WriteXLSX::Chart::Area, wb.add_chart(type: :area)
@@ -368,7 +368,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     xlsxrb_ws = ws.to_xlsxrb
     assert_equal 1, xlsxrb_ws.sparkline_groups.size
     sg = xlsxrb_ws.sparkline_groups.first.to_h
-    assert_equal "stacked", sg[:type]
+    assert_equal :stacked, sg[:type]
     assert_equal true, sg[:markers]
     assert_equal true, sg[:high]
     assert_equal [{ sqref: "E1", formula: "'Sparklines'!A1:D1" }], sg[:sparklines]
@@ -426,7 +426,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     fmt_red = wb.add_format(color: "red")
 
     assert_respond_to fmt_bold, :to_font_hash
-    assert_equal({ name: "Calibri", sz: 11, bold: true }, fmt_bold.to_font_hash)
+    assert_equal({ name: "Calibri", size: 11, bold: true }, fmt_bold.to_font_hash)
 
     ws.write_rich_string(0, 0, fmt_bold, "Bold ", fmt_red, "Red")
 
@@ -435,8 +435,8 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     assert_instance_of Xlsxrb::Elements::RichText, c0.value
     assert_equal "Bold Red", c0.value.to_s
     assert_equal 2, c0.value.runs.size
-    assert_equal true, c0.value.runs[0].font[:bold]
-    assert_equal "FF0000", c0.value.runs[1].font[:color]
+    assert_equal true, c0.value.runs[0].font.bold?
+    assert_equal "FFFF0000", c0.value.runs[1].font.color.rgb
   end
 
   def test_hyperlink_screentip_and_cell_tooltip
@@ -526,8 +526,8 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     chart.set_chartarea(color: "red")
 
     opts = chart.to_chart_options
-    assert_equal "=Ext!$A$2:$A$5", opts[:series].first[:cat_ref]
-    assert_equal "=Ext!$B$2:$B$5", opts[:series].first[:val_ref]
+    assert_equal "=Ext!$A$2:$A$5", opts[:series].first[:categories]
+    assert_equal "=Ext!$B$2:$B$5", opts[:series].first[:values]
   end
 
   def test_public_api_signatures_and_defaults
@@ -607,7 +607,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       sheet = reread.sheets.first
       dv = sheet.data_validations.first
       assert_equal true, dv.hide_drop_down?
-      assert_equal "off", dv.to_h[:ime_mode]
+      assert_equal :off, dv.to_h[:ime_mode]
     end
   end
 
@@ -645,7 +645,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       assert_equal "WbVBA", reread.code_name
       sheet = reread.sheets.first
       assert_equal "SheetVBA", sheet.code_name
-      assert_equal "FF0000", sheet.tab_color
+      assert_equal "FFFF0000", sheet.tab_color.rgb
       assert_equal true, sheet.fit_to_page?
     end
   end
@@ -722,12 +722,12 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       runs = cell.value.runs
       assert_equal 2, runs.size
       assert_equal "Normal ", runs[0].text
-      assert_equal "Arial", runs[0].font[:name]
-      assert_equal 14, (runs[0].font[:sz] || runs[0].font[:size])
+      assert_equal "Arial", runs[0].font.name
+      assert_equal 14.0, runs[0].font.size
 
       assert_equal "Red", runs[1].text
-      assert_equal 14, (runs[1].font[:sz] || runs[1].font[:size])
-      assert_equal "FF0000", runs[1].font[:color]
+      assert_equal 14.0, runs[1].font.size
+      assert_equal "FFFF0000", runs[1].font.color.rgb
 
       wb.close
 
@@ -756,7 +756,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       sheet = reread.sheets.first
       assert_equal 1, sheet.data_validations.size
       dv = sheet.data_validations.first
-      assert_equal "list", dv.to_h[:type]
+      assert_equal :list, dv.to_h[:type]
       assert_equal '"Alpha,Beta,Gamma"', dv.to_h[:formula1]
       assert_equal "Line 1_x000a_Line 2", dv.to_h[:prompt]
       assert_equal "Invalid_x000a_Value", dv.to_h[:error]
@@ -782,9 +782,9 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       assert_equal 1, sheet.conditional_formats.size
       cf = sheet.conditional_formats.first.to_h
       assert_equal "B2:B10", cf[:sqref]
-      assert_equal "cellIs", cf[:type].to_s
-      assert_equal "greaterThanOrEqual", cf[:operator]
-      assert_equal ["50"], Array(cf[:formula])
+      assert_equal :cell_is, cf[:type]
+      assert_equal :greater_than_or_equal, cf[:operator]
+      assert_equal ["50"], cf[:formulas]
 
       styles_xml = Xlsxrb::Ooxml::ZipReader.open(path).read_entry("xl/styles.xml")
       assert_includes styles_xml, "<dxfs"
@@ -849,15 +849,15 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     fmt1.set_underline(1)
     fmt1.set_font_script(1)
     assert_equal :single, fmt1.to_style_hash.dig(:font, :underline)
-    assert_equal :superscript, fmt1.to_style_hash.dig(:font, :vert_align)
+    assert_equal :superscript, fmt1.to_style_hash.dig(:font, :vertical_align)
     assert_equal :single, fmt1.to_font_hash[:underline]
-    assert_equal :superscript, fmt1.to_font_hash[:vert_align]
+    assert_equal :superscript, fmt1.to_font_hash[:vertical_align]
 
     fmt2 = wb.add_format
     fmt2.set_underline(2)
     fmt2.set_font_script(2)
     assert_equal :double, fmt2.to_style_hash.dig(:font, :underline)
-    assert_equal :subscript, fmt2.to_style_hash.dig(:font, :vert_align)
+    assert_equal :subscript, fmt2.to_style_hash.dig(:font, :vertical_align)
 
     fmt3 = wb.add_format
     fmt3.set_underline(33)
@@ -945,13 +945,13 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       cfs = sheet.conditional_formats
       assert_equal 6, cfs.size
 
-      types = cfs.map { |cf| cf.to_h[:type].to_s }
-      assert_includes types, "aboveAverage"
-      assert_includes types, "top10"
-      assert_includes types, "duplicateValues"
-      assert_includes types, "timePeriod"
-      assert_includes types, "colorScale"
-      assert_includes types, "iconSet"
+      types = cfs.map { |cf| cf.to_h[:type] }
+      assert_includes types, :above_average
+      assert_includes types, :top10
+      assert_includes types, :duplicate_values
+      assert_includes types, :time_period
+      assert_includes types, :color_scale
+      assert_includes types, :icon_set
     end
   end
 end

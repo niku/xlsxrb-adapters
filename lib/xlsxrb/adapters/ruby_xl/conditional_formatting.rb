@@ -18,7 +18,7 @@ module Xlsxrb
           @sqref = attrs[:sqref] || attrs["sqref"]
           @type = attrs[:type] || attrs["type"]
           @operator = attrs[:operator] || attrs["operator"]
-          @formula = attrs[:formula] || attrs["formula"]
+          @formula = attrs[:formula] || attrs["formula"] || attrs[:formulas] || attrs["formulas"]
           @priority = attrs[:priority] || attrs["priority"]
           @stop_if_true = attrs[:stop_if_true] || attrs["stop_if_true"]
           @style_index = attrs[:style_index] || attrs["style_index"]
@@ -38,7 +38,7 @@ module Xlsxrb
           @icon_set = attrs[:icon_set] || attrs["icon_set"]
           @dxf = attrs[:dxf] || attrs["dxf"]
           known_keys = %i[
-            sqref type operator formula priority stop_if_true style_index format_id dxf_id rules
+            sqref type operator formula formulas priority stop_if_true style_index format_id dxf_id rules
             above_average bottom equal_average percent rank std_dev text time_period
             color_scale data_bar icon_set dxf
           ]
@@ -94,7 +94,31 @@ module Xlsxrb
           h.merge!(@unmapped_attributes) if @unmapped_attributes && !@unmapped_attributes.empty?
           h
         end
-        alias to_xlsxrb to_h
+
+        def to_xlsxrb
+          h = {
+            sqref: @sqref,
+            type: @type,
+            operator: @operator,
+            formulas: @formula ? Array(@formula) : nil,
+            priority: @priority,
+            stop_if_true: @stop_if_true,
+            dxf_id: @dxf_id,
+            above_average: @above_average,
+            bottom: @bottom,
+            equal_average: @equal_average,
+            percent: @percent,
+            rank: @rank,
+            std_dev: @std_dev,
+            text: @text,
+            time_period: @time_period,
+            color_scale: @color_scale,
+            data_bar: @data_bar,
+            icon_set: @icon_set
+          }.compact
+          h.merge!(@unmapped_attributes) if @unmapped_attributes && !@unmapped_attributes.empty?
+          h
+        end
       end
     end
   end

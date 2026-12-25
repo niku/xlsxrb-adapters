@@ -399,42 +399,40 @@ module Xlsxrb
 
           elements_sheets = @worksheets.map { |ws| ws.to_xlsxrb(style_map) }
 
-          facade_meta = {}
           core_props = {
             title: @doc_properties[:title],
             creator: @doc_properties[:author],
             subject: @doc_properties[:subject],
             category: @doc_properties[:category],
             keywords: @doc_properties[:keywords],
-            comments: @doc_properties[:comments],
-            status: @doc_properties[:status]
+            description: @doc_properties[:comments],
+            content_status: @doc_properties[:status]
           }.compact
-          facade_meta[:core_properties] = core_props unless core_props.empty?
 
           app_props = {
             company: @doc_properties[:company],
             manager: @doc_properties[:manager]
           }.compact
-          facade_meta[:app_properties] = app_props unless app_props.empty?
-
-          facade_meta[:custom_properties] = @custom_properties unless @custom_properties.empty?
 
           active_idx = @worksheets.index { |ws| ws.instance_variable_get(:@active) } || @activesheet
           wb_props = {}
           wb_props[:date1904] = true if @date_1904
           wb_props[:code_name] = @vba_codename if @vba_codename
-          wb_props[:active_sheet] = active_idx if active_idx
-          wb_props[:tab_ratio] = @tab_ratio if @tab_ratio
-          wb_props[:first_sheet] = @firstsheet if @firstsheet
-
-          unmapped = facade_meta.empty? ? {} : { facade: facade_meta }
-          unmapped[:workbook_properties] = wb_props unless wb_props.empty?
+          wb_view = {}
+          wb_view[:active_sheet_index] = active_idx if active_idx
+          wb_view[:tab_ratio] = @tab_ratio if @tab_ratio
+          wb_view[:first_sheet_index] = @firstsheet if @firstsheet
 
           Xlsxrb::Elements::Workbook.new(
             sheets: elements_sheets,
             styles: styles_def,
             defined_names: @defined_names.empty? ? nil : @defined_names,
-            unmapped_data: unmapped
+            core_properties: core_props.empty? ? nil : core_props,
+            app_properties: app_props.empty? ? nil : app_props,
+            custom_properties: @custom_properties.empty? ? nil : @custom_properties,
+            workbook_properties: wb_props.empty? ? nil : wb_props,
+            workbook_view: wb_view.empty? ? nil : wb_view,
+            date1904: @date_1904 ? true : false
           )
         end
 

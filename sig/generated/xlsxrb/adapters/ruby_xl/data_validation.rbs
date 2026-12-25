@@ -26,6 +26,8 @@ module Xlsxrb
 
         attr_accessor ime_mode: untyped
 
+        attr_accessor error_style: untyped
+
         attr_accessor error_title: untyped
 
         attr_accessor error: untyped

@@ -146,8 +146,6 @@ module Xlsxrb
         #: () -> Xlsxrb::Elements::Workbook
         def to_xlsxrb
           wb_elements = workbook.to_xlsxrb
-          merged_unmapped = (wb_elements.unmapped_data || {}).dup
-          facade_meta = (merged_unmapped[:facade] || {}).dup
 
           created_str = @core.created&.utc&.strftime("%Y-%m-%dT%H:%M:%SZ")
           modified_str = @core.modified&.utc&.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -159,22 +157,25 @@ module Xlsxrb
             modified: modified_str,
             title: @core.title
           }.compact
-          facade_meta[:core_properties] = core_props unless core_props.empty?
 
           app_props = {
             company: @app.company,
             app_name: @app.application,
             app_version: @app.app_version
           }.compact
-          facade_meta[:app_properties] = app_props unless app_props.empty?
-
-          merged_unmapped[:facade] = facade_meta unless facade_meta.empty?
 
           Xlsxrb::Elements::Workbook.new(
             sheets: wb_elements.sheets,
             shared_strings: wb_elements.shared_strings,
             styles: wb_elements.styles,
-            unmapped_data: merged_unmapped
+            defined_names: wb_elements.defined_names,
+            core_properties: core_props.empty? ? nil : core_props,
+            app_properties: app_props.empty? ? nil : app_props,
+            workbook_properties: wb_elements.workbook_properties,
+            workbook_view: wb_elements.workbook_view,
+            calc_properties: wb_elements.calc_properties,
+            date1904: wb_elements.date1904?,
+            unmapped_data: wb_elements.unmapped_data
           )
         end
 

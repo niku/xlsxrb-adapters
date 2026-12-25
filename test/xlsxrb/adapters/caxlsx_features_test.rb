@@ -90,7 +90,7 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
       wb = Xlsxrb.load(path)
       sheet = wb.sheets.first
       assert_equal true, sheet.sheet_view.to_h[:tab_selected]
-      assert_equal({ active_cell: "B2", sqref: "B2:C3", pane: "bottomRight" }, sheet.selection.to_h)
+      assert_equal({ active_cell: "B2", sqref: "B2:C3", pane: :bottom_right }, sheet.selection.to_h)
     end
   end
 
@@ -125,7 +125,7 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
       sheet = wb.sheets.first
       dv = sheet.data_validations.first
       assert_equal true, dv.hide_drop_down?
-      assert_equal "hiragana", dv.to_h[:ime_mode]
+      assert_equal :hiragana, dv.to_h[:ime_mode]
     end
   end
 
@@ -337,7 +337,10 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
     assert_nil cell_val.runs[0].font
     assert_instance_of Xlsxrb::Elements::RichTextRun, cell_val.runs[1]
     assert_equal "Bold", cell_val.runs[1].text
-    assert_equal({ bold: true, size: 14, color: "FFFF0000" }, cell_val.runs[1].font)
+    assert_instance_of Xlsxrb::Elements::Font, cell_val.runs[1].font
+    assert_equal true, cell_val.runs[1].font.bold?
+    assert_equal 14.0, cell_val.runs[1].font.size
+    assert_equal "FFFF0000", cell_val.runs[1].font.color.rgb
     assert_equal "Normal Bold Italic", cell_val.to_s
 
     # Verify serialization and reading via xlsxrb
@@ -345,7 +348,8 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
       assert pkg.serialize(path)
       read_wb = Xlsxrb.load(path)
       read_cell = read_wb.sheet(0).rows[0].cells[0]
-      assert_equal "Normal Bold Italic", read_cell.value
+      assert_instance_of Xlsxrb::Elements::RichText, read_cell.value
+      assert_equal "Normal Bold Italic", read_cell.value.to_s
     end
   end
 
@@ -358,7 +362,7 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
 
     xlsxrb_wb = pkg.to_xlsxrb
     assert xlsxrb_wb.date1904?
-    assert_equal({ date1904: true }, xlsxrb_wb.unmapped_data[:workbook_properties])
+    assert_equal true, xlsxrb_wb.workbook_properties.date1904?
 
     with_tempfile do |path|
       assert pkg.serialize(path)
@@ -381,7 +385,7 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
     # First-class DOM assertions on Worksheet
     assert_equal 1, xlsxrb_sheet.conditional_formats.size
     assert_equal "A1:A10", xlsxrb_sheet.conditional_formats.first.to_h[:sqref]
-    assert_equal :cellIs, xlsxrb_sheet.conditional_formats.first.to_h[:type]
+    assert_equal :cell_is, xlsxrb_sheet.conditional_formats.first.to_h[:type]
 
     assert_equal 1, xlsxrb_sheet.data_validations.size
     assert_equal "C1:C10", xlsxrb_sheet.data_validations.first.to_h[:sqref]
@@ -411,7 +415,7 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
       read_wb = Xlsxrb.load(path)
       sheet = read_wb.sheet(0)
       assert_equal "SheetPrVBA", sheet.code_name
-      assert_equal "FFFF00AA", sheet.tab_color
+      assert_equal "FFFF00AA", sheet.tab_color.rgb
       assert_equal true, sheet.fit_to_page?
     end
   end
@@ -428,7 +432,7 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
       assert pkg.serialize(path)
       read_wb = Xlsxrb.load(path)
       assert_equal 650, read_wb.tab_ratio
-      assert_equal 0, read_wb.first_sheet
+      assert_equal 0, read_wb.first_sheet_index
       assert_equal true, read_wb.show_sheet_tabs?
     end
   end
@@ -512,7 +516,8 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
 
     ewb = pkg.workbook.to_xlsxrb
     sheet = ewb.sheets.first
-    assert_equal({ summary_below: false, summary_right: false }, sheet.sheet_properties.to_h[:outline_properties])
+    assert_equal false, sheet.sheet_properties.summary_below?
+    assert_equal false, sheet.sheet_properties.summary_right?
     assert_equal true, sheet.sheet_view.to_h[:show_outline_symbols]
     assert_equal 2, sheet.columns.first.outline_level
     assert_equal true, sheet.columns.first.collapsed?

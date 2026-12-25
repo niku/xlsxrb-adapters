@@ -273,7 +273,7 @@ class XlsxrbAdaptersRubyXLTest < Test::Unit::TestCase
     xlsxrb_ws = xlsxrb_wb.sheet(0)
     assert_equal 1, xlsxrb_ws.data_validations.size
     assert_equal "A1:A10", xlsxrb_ws.data_validations.first.to_h[:sqref]
-    assert_equal "list", xlsxrb_ws.data_validations.first.to_h[:type]
+    assert_equal :list, xlsxrb_ws.data_validations.first.to_h[:type]
     assert_equal '"Apple,Banana,Orange"', xlsxrb_ws.data_validations.first.to_h[:formula1]
 
     reloaded_wb = Xlsxrb::Adapters::RubyXL::Workbook.from_xlsxrb(xlsxrb_wb)

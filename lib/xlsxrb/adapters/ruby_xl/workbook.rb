@@ -122,13 +122,22 @@ module Xlsxrb
             ws.sheet_calc_pr = sheet.sheet_calc_properties.to_h if sheet.respond_to?(:sheet_calc_properties) && sheet.sheet_calc_properties
             ws.ignored_errors = sheet.ignored_errors.dup if sheet.respond_to?(:ignored_errors) && sheet.ignored_errors&.any?
             ws.phonetic_properties = sheet.phonetic_properties.dup if sheet.respond_to?(:phonetic_properties) && sheet.phonetic_properties
-            ws.background_image = sheet.background_image.dup if sheet.respond_to?(:background_image) && sheet.background_image
+            ws.background_image = sheet.background_image if sheet.respond_to?(:background_image) && sheet.background_image
             if ws.sheet_properties&.any?
               sp = ws.sheet_properties
-              page_setup_pr = Worksheet::PageSetupProperties.new(fit_to_page: sp[:fit_to_page]) unless sp[:fit_to_page].nil?
+              fit_to_page_val = sp[:fit_to_page]
+              page_setup_pr = Worksheet::PageSetupProperties.new(fit_to_page: fit_to_page_val) unless fit_to_page_val.nil?
+              tab_color_val = sp[:tab_color]
+              tab_color_str = if tab_color_val.is_a?(Hash)
+                                tab_color_val[:rgb] || tab_color_val[:theme]&.to_s
+                              elsif tab_color_val.respond_to?(:rgb)
+                                tab_color_val.rgb
+                              else
+                                tab_color_val
+                              end
               ws.sheet_pr = Worksheet::WorksheetProperties.new(
                 code_name: sp[:code_name],
-                tab_color: sp[:tab_color],
+                tab_color: tab_color_str,
                 page_set_up_pr: page_setup_pr
               )
             end
@@ -215,33 +224,36 @@ module Xlsxrb
           instance.unmapped_data = wb.unmapped_data || {}
 
           # Load metadata / core properties if present
-          if wb.unmapped_data
-            cp = wb.unmapped_data[:core_properties]
-            if cp.is_a?(Hash)
-              instance.creator = cp[:creator]&.to_s
-              instance.modifier = cp[:modifier]&.to_s
-              instance.created_at = cp[:created_at] if cp[:created_at].is_a?(Time)
-              instance.modified_at = cp[:modified_at] if cp[:modified_at].is_a?(Time)
-              instance.title = cp[:title]&.to_s
-            end
-            raw_dns = wb.defined_names || wb.unmapped_data&.[](:defined_names)
-            if raw_dns.is_a?(Array) && !raw_dns.empty?
-              instance.defined_names = DefinedNames.new
-              raw_dns.each do |raw_dn|
-                dn = raw_dn.is_a?(Hash) ? raw_dn : raw_dn.to_h
-                name = dn[:name] || dn["name"]
-                ref = dn[:value] || dn["value"] || dn[:reference] || dn["reference"]
-                local_id = dn[:local_sheet_id] || dn["local_sheet_id"]
-                hidden = dn.key?(:hidden) ? dn[:hidden] : dn["hidden"]
-                instance.defined_names << DefinedName.new(name: name, reference: ref, local_sheet_id: local_id, hidden: hidden)
-              end
+          cp = wb.core_properties&.to_h
+          cp = wb.unmapped_data&.[](:core_properties) if (cp.nil? || cp.empty?) && wb.unmapped_data
+          if cp.is_a?(Hash) && !cp.empty?
+            instance.creator = cp[:creator]&.to_s
+            instance.modifier = (cp[:last_modified_by] || cp[:modifier])&.to_s
+            instance.created_at = cp[:created] if cp[:created].is_a?(Time)
+            instance.created_at ||= cp[:created_at] if cp[:created_at].is_a?(Time)
+            instance.modified_at = cp[:modified] if cp[:modified].is_a?(Time)
+            instance.modified_at ||= cp[:modified_at] if cp[:modified_at].is_a?(Time)
+            instance.title = cp[:title]&.to_s
+          end
+          ap = wb.app_properties&.to_h
+          instance.company = ap[:company].to_s if ap.is_a?(Hash) && ap[:company]
+          raw_dns = wb.defined_names || wb.unmapped_data&.[](:defined_names)
+          if raw_dns.is_a?(Array) && !raw_dns.empty?
+            instance.defined_names = DefinedNames.new
+            raw_dns.each do |raw_dn|
+              dn = raw_dn.is_a?(Hash) ? raw_dn : raw_dn.to_h
+              name = dn[:name] || dn["name"]
+              ref = dn[:value] || dn["value"] || dn[:reference] || dn["reference"]
+              local_id = dn[:local_sheet_id] || dn["local_sheet_id"]
+              hidden = dn.key?(:hidden) ? dn[:hidden] : dn["hidden"]
+              instance.defined_names << DefinedName.new(name: name, reference: ref, local_sheet_id: local_id, hidden: hidden)
             end
           end
 
           instance.date1904 = true if wb.sheets.any? { |s| s.respond_to?(:date1904?) && s.date1904? }
 
           active_tab = wb.respond_to?(:active_sheet_index) ? wb.active_sheet_index : nil
-          first_sheet = wb.respond_to?(:first_sheet) ? wb.first_sheet : nil
+          first_sheet = wb.respond_to?(:first_sheet_index) ? wb.first_sheet_index : nil
           show_sheet_tabs = wb.respond_to?(:show_sheet_tabs?) ? wb.show_sheet_tabs? : nil
           tab_ratio = wb.respond_to?(:tab_ratio) ? wb.tab_ratio : nil
           instance.book_views = [WorkbookView.new(
@@ -628,18 +640,20 @@ module Xlsxrb
           styles_hash = @stylesheet.to_xlsxrb_hash
 
           merged_unmapped = @unmapped_data.dup
-          facade_meta = (merged_unmapped[:facade] || {}).dup
+          merged_unmapped.delete(:facade)
+          base_wb_props = merged_unmapped.delete(:workbook_properties)
 
+          core_props = @source_element&.core_properties ? @source_element.core_properties.to_h : {}
           if @creator || @modifier || @created_at || @modified_at || @title
             created_str = @created_at&.utc&.strftime("%Y-%m-%dT%H:%M:%SZ")
             modified_str = @modified_at&.utc&.strftime("%Y-%m-%dT%H:%M:%SZ")
-            facade_meta[:core_properties] = {
+            core_props = core_props.merge({
               creator: @creator,
               last_modified_by: @modifier,
               created: created_str,
               modified: modified_str,
               title: @title
-            }.compact
+            }.compact)
           end
           dns = if @defined_names && !@defined_names.empty?
                   @defined_names.map do |dn|
@@ -651,9 +665,14 @@ module Xlsxrb
                 elsif @source_element&.defined_names
                   @source_element.defined_names
                 end
-          facade_meta[:app_properties] = { company: @company } if @company && !@company.empty?
-          merged_unmapped[:facade] = facade_meta unless facade_meta.empty?
-          merged_unmapped[:workbook_properties] = workbook_properties_for_xlsxrb(merged_unmapped[:workbook_properties])
+          app_props = @source_element&.app_properties ? @source_element.app_properties.to_h : {}
+          app_props = app_props.merge(company: @company) if @company && !@company.empty?
+          custom_props = @source_element&.custom_properties
+          wb_protection = @source_element&.workbook_protection
+
+          wb_props = workbook_properties_for_xlsxrb(base_wb_props)
+          wb_view = workbook_view_for_xlsxrb
+          calc_props = calc_properties_for_xlsxrb
 
           sst = @shared_strings_container
           sst_strings = sst && !sst.empty? ? sst.strings.map(&:to_s) : @shared_strings
@@ -664,26 +683,61 @@ module Xlsxrb
             styles: styles_hash,
             unmapped_data: merged_unmapped,
             defined_names: dns,
+            core_properties: core_props.empty? ? nil : core_props,
+            app_properties: app_props.empty? ? nil : app_props,
+            custom_properties: custom_props && !custom_props.empty? ? custom_props : nil,
+            workbook_protection: wb_protection,
+            workbook_properties: wb_props.empty? ? nil : wb_props,
+            workbook_view: wb_view.empty? ? nil : wb_view,
+            calc_properties: calc_props.empty? ? nil : calc_props,
             date1904: date1904?
           )
         end
 
-        # Merges the RubyXL-style calc and view settings into xlsxrb workbook properties.
+        # Merges the RubyXL-style workbook settings into xlsxrb workbook properties.
         #
         # @param base [Hash, nil] Workbook properties read from the source file.
         # @return [Hash]
         #: (Hash[Symbol, untyped]? base) -> Hash[Symbol, untyped]
         def workbook_properties_for_xlsxrb(base)
-          props = (base || { update_links: "never" }).dup
-          if (view = @book_views&.first)
-            props[:active_sheet] = view.active_tab unless view.active_tab.nil?
-            props[:first_sheet] = view.first_sheet unless view.first_sheet.nil?
-            props[:show_sheet_tabs] = view.show_sheet_tabs unless view.show_sheet_tabs.nil?
-            props[:tab_ratio] = view.tab_ratio unless view.tab_ratio.nil?
-          end
-          props[:full_calc_on_load] = true if @calc_pr&.full_calc_on_load
+          source_props = @source_element&.workbook_properties&.to_h
+          props = (base || source_props || { update_links: :never }).dup
+          props.delete(:active_sheet)
+          props.delete(:active_sheet_index)
+          props.delete(:first_sheet)
+          props.delete(:first_sheet_index)
+          props.delete(:show_sheet_tabs)
+          props.delete(:tab_ratio)
+          props.delete(:full_calc_on_load)
           props[:code_name] = @workbook_properties.code_name if @workbook_properties&.code_name
           props
+        end
+
+        # Builds xlsxrb workbook view settings from RubyXL book views.
+        #
+        # @return [Hash]
+        #: () -> Hash[Symbol, untyped]
+        def workbook_view_for_xlsxrb
+          source_view = @source_element&.workbook_view
+          view_props = source_view ? source_view.to_h.dup : {}
+          if (view = @book_views&.first)
+            view_props[:active_sheet_index] = view.active_tab unless view.active_tab.nil?
+            view_props[:first_sheet_index] = view.first_sheet unless view.first_sheet.nil?
+            view_props[:show_sheet_tabs] = view.show_sheet_tabs unless view.show_sheet_tabs.nil?
+            view_props[:tab_ratio] = view.tab_ratio unless view.tab_ratio.nil?
+          end
+          view_props
+        end
+
+        # Builds xlsxrb calculation properties from RubyXL calc_pr.
+        #
+        # @return [Hash]
+        #: () -> Hash[Symbol, untyped]
+        def calc_properties_for_xlsxrb
+          source_calc = @source_element&.calc_properties
+          calc_props = source_calc ? source_calc.to_h.dup : {}
+          calc_props[:full_calc_on_load] = true if @calc_pr&.full_calc_on_load
+          calc_props
         end
 
         # Writes workbook out to an XLSX file.

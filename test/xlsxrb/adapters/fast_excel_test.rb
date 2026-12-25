@@ -634,12 +634,12 @@ class XlsxrbAdaptersFastExcelTest < Test::Unit::TestCase
     wb = Xlsxrb::Adapters::FastExcel.open
     fmt = wb.add_format(underline: :single, font_script: :superscript)
     assert_equal :single, fmt.to_font_hash[:underline]
-    assert_equal :superscript, fmt.to_font_hash[:vert_align]
+    assert_equal :superscript, fmt.to_font_hash[:vertical_align]
 
     fmt.set_underline(2)
     fmt.set_font_script(2)
     assert_equal :double, fmt.to_font_hash[:underline]
-    assert_equal :subscript, fmt.to_font_hash[:vert_align]
+    assert_equal :subscript, fmt.to_font_hash[:vertical_align]
 
     fmt.set_underline(33)
     assert_equal :single_accounting, fmt.to_font_hash[:underline]

@@ -87,6 +87,12 @@ module Xlsxrb
         # @return [void]
         def add_data_validation: (untyped cells, untyped data_validation) -> untyped
 
+        private
+
+        def normalize_ooxml_enum: (untyped val) -> untyped
+
+        public
+
         # Configures sheet view and freeze panes.
         #
         # @yield [pane]

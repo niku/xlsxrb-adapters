@@ -665,7 +665,7 @@ module Xlsxrb
             sheet.fills = raw_fills.map do |raw_fill|
               rf = style_record_to_h(raw_fill)
               Fill.new(
-                pattern_type: rf[:pattern_type] || rf[:pattern] || "none",
+                pattern_type: (rf[:pattern_type] || rf[:pattern] || "none").to_s,
                 fg_color: rf[:fg_color],
                 bg_color: rf[:bg_color]
               )
@@ -681,7 +681,7 @@ module Xlsxrb
               %i[left right top bottom diagonal].each do |side|
                 edge_data = rb[side]
                 if edge_data.is_a?(Hash)
-                  b.set_edge_style(side, edge_data[:style]) if edge_data[:style]
+                  b.set_edge_style(side, edge_data[:style].to_s) if edge_data[:style]
                   b.set_edge_color(side, edge_data[:color]) if edge_data[:color]
                 end
               end
@@ -714,8 +714,8 @@ module Xlsxrb
               raw_align = rx[:alignment]
               if raw_align.is_a?(Hash)
                 align = Alignment.new(
-                  horizontal: raw_align[:horizontal],
-                  vertical: raw_align[:vertical],
+                  horizontal: raw_align[:horizontal]&.to_s,
+                  vertical: raw_align[:vertical]&.to_s,
                   wrap_text: raw_align[:wrap_text],
                   shrink_to_fit: raw_align[:shrink_to_fit],
                   indent: raw_align[:indent],
