@@ -22,14 +22,14 @@ module Xlsxrb
           @allow_blank = attrs[:allow_blank] || attrs["allow_blank"]
           @show_input_message = attrs[:show_input_message] || attrs["show_input_message"]
           @show_error_message = attrs[:show_error_message] || attrs["show_error_message"]
-          @show_drop_down = attrs[:show_drop_down] || attrs["show_drop_down"] || attrs[:showDropDown] || attrs["showDropDown"]
+          @show_drop_down = attrs[:show_drop_down] || attrs["show_drop_down"] || attrs[:showDropDown] || attrs["showDropDown"] || attrs[:hide_drop_down] || attrs["hide_drop_down"]
           @ime_mode = attrs[:ime_mode] || attrs["ime_mode"] || attrs[:imeMode] || attrs["imeMode"]
           @error_title = attrs[:error_title] || attrs["error_title"]
           @error = attrs[:error] || attrs["error"]
           @prompt_title = attrs[:prompt_title] || attrs["prompt_title"]
           @prompt = attrs[:prompt] || attrs["prompt"]
           known_keys = %i[type sqref formula1 formula2 operator allow_blank show_input_message
-                          show_error_message show_drop_down showDropDown ime_mode imeMode
+                          show_error_message show_drop_down showDropDown hide_drop_down ime_mode imeMode
                           error_title error prompt_title prompt]
           @unmapped_attributes = attrs.reject do |k, _|
             sym = k.to_s.to_sym
@@ -75,7 +75,27 @@ module Xlsxrb
           h.merge!(@unmapped_attributes) if @unmapped_attributes && !@unmapped_attributes.empty?
           h
         end
-        alias to_xlsxrb to_h
+
+        def to_xlsxrb
+          h = {
+            type: @type,
+            sqref: @sqref,
+            formula1: @formula1,
+            formula2: @formula2,
+            operator: @operator,
+            allow_blank: @allow_blank,
+            show_input_message: @show_input_message,
+            show_error_message: @show_error_message,
+            hide_drop_down: @show_drop_down,
+            ime_mode: @ime_mode,
+            error_title: @error_title,
+            error: @error,
+            prompt_title: @prompt_title,
+            prompt: @prompt
+          }.compact
+          h.merge!(@unmapped_attributes) if @unmapped_attributes && !@unmapped_attributes.empty?
+          h
+        end
       end
     end
   end

@@ -193,7 +193,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
   def test_read_string_without_worksheets_adds_a_default_worksheet
     wb = Xlsxrb::Adapters::WriteXLSX.new
 
-    assert_equal ["Sheet1"], Xlsxrb.load(wb.read_string).sheets.map(&:name)
+    assert_equal ["Sheet1"], Xlsxrb.load(StringIO.new(wb.read_string)).sheets.map(&:name)
   end
 
   def test_worksheet_writing_and_features
@@ -606,7 +606,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       reread = Xlsxrb.load(path)
       sheet = reread.sheets.first
       dv = sheet.data_validations.first
-      assert_equal true, dv.to_h[:show_drop_down]
+      assert_equal true, dv.hide_drop_down?
       assert_equal "off", dv.to_h[:ime_mode]
     end
   end
@@ -907,7 +907,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       assert_equal true, ewb.sheets.first.rows[1].collapsed?
       ewb_col = ewb.sheets.first.columns.first
       assert_equal 1, ewb_col.outline_level
-      assert_equal true, ewb_col.unmapped_data[:collapsed]
+      assert_equal true, ewb_col.collapsed?
 
       wb.close
 
@@ -917,9 +917,12 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       assert_equal false, sheet.sheet_properties.to_h.dig(:outline_properties, :summary_below)
       assert_equal false, sheet.sheet_properties.to_h.dig(:outline_properties, :summary_right)
       assert_equal 1, sheet.rows[0].outline_level
+      assert_equal false, sheet.rows[0].collapsed?
       assert_equal 1, sheet.rows[1].outline_level
+      assert_equal true, sheet.rows[1].collapsed?
       col = sheet.columns.first
       assert_equal 1, col.outline_level
+      assert_equal true, col.collapsed?
     end
   end
 

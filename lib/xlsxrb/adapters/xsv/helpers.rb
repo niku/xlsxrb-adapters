@@ -59,6 +59,8 @@ module Xlsxrb
         # @return [Integer]
         #: (String col) -> Integer
         def column_index(col)
+          return Xlsxrb.column_index(col) if col.is_a?(String) && col.match?(/\A[A-Za-z]+\z/)
+
           coords = Xlsxrb.parse_ref(col)
           return coords[1] if coords
 

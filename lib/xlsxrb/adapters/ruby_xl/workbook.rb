@@ -137,13 +137,15 @@ module Xlsxrb
             if sheet.columns && !sheet.columns.empty?
               sheet.columns.each do |c|
                 min = c.unmapped_data&.[](:min) || (c.index + 1)
-                max = c.unmapped_data&.[](:max) || (c.index + 1)
+                max = (c.end_index ? c.end_index + 1 : nil) || c.unmapped_data&.[](:max) || (c.index + 1)
                 cr = ws.cols.get_range(c.index)
                 cr.min = min
                 cr.max = max
                 cr.width = c.width if c.width
                 cr.custom_width = true if c.custom_width?
                 cr.hidden = true if c.hidden?
+                cr.outline_level = c.outline_level if c.outline_level
+                cr.collapsed = true if c.collapsed?
                 cr.style_index = c.style_index if c.style_index
               end
             end
@@ -163,14 +165,12 @@ module Xlsxrb
                 height: row.height,
                 hidden: row.hidden?,
                 custom_height: row.custom_height?,
+                collapsed: row.collapsed?,
                 outline_level: row.outline_level,
                 style_index: row.style_index || 0
               )
 
               row.cells.each do |cell|
-                f_val = if cell.formula
-                          Formula.new(cell.formula.is_a?(Xlsxrb::Elements::Formula) ? cell.formula.expression : cell.formula.to_s)
-                        end
                 datatype = case cell.value
                            when String
                              if cell.raw_value && cell.raw_value =~ /\A\d+\z/ && wb.shared_strings&.[](cell.raw_value.to_i) == cell.value
@@ -195,7 +195,7 @@ module Xlsxrb
                   column: cell.column_index,
                   value: cell.value,
                   raw_value: raw_val,
-                  formula: f_val,
+                  formula: cell.formula,
                   style_index: cell.style_index,
                   datatype: datatype
                 )

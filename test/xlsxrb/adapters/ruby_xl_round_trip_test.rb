@@ -8,9 +8,9 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
   def write_template(path)
     Xlsxrb.write(path) do |w|
       w.sheet("Template") do |s|
+        s.sheet_format(default_row_height: 21.0)
         s.row(%w[202502 202503])
         s.conditional_format("A1:B1", type: :cell_is, operator: :greaterThan, formula: "15", priority: 1)
-        s.sheet_format(default_row_height: 21.0)
       end
     end
   end
@@ -91,8 +91,8 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
     with_tempfile do |path|
       Xlsxrb.write(path) do |w|
         w.sheet("A") do |s|
-          s.row(["a"])
           s.sheet_view(zoom_scale: 150)
+          s.row(["a"])
         end
       end
 
@@ -159,8 +159,8 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
     with_tempfile do |path|
       Xlsxrb.write(path) do |w|
         w.sheet("Cols") do |s|
-          s.row([10])
           s.column(0, width: 18.5)
+          s.row([10])
         end
       end
 
@@ -227,9 +227,9 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
       Xlsxrb.write(path) do |w|
         w.code_name = "WorkbookVBA"
         w.sheet("Sheet1", code_name: "WorksheetVBA") do |s|
-          s.row(["Hello"])
           s.tab_color = "FF00AA"
           s.fit_to_page = true
+          s.row(["Hello"])
         end
       end
 
@@ -318,6 +318,75 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
       assert_raises(ArgumentError) do
         wb.write(path)
       end
+    end
+  end
+
+  def test_column_and_row_outline_collapsed_roundtrip
+    with_tempfile do |path|
+      Xlsxrb.write(path) do |w|
+        w.sheet("Outline") do |s|
+          s.column(0, width: 15, outline_level: 1, collapsed: true)
+          s.row(["Row1"], outline_level: 1, collapsed: true)
+        end
+      end
+
+      wb = Xlsxrb::Adapters::RubyXL::Parser.parse(path)
+      cr = wb[0].cols.first
+      assert_equal 1, cr.outline_level
+      assert_equal true, cr.collapsed
+      assert_equal 1, wb[0][0].outline_level
+      assert_equal true, wb[0][0].collapsed?
+
+      wb.write(path)
+
+      reloaded = Xlsxrb.load(path).sheet(0)
+      assert_equal 1, reloaded.columns.first.outline_level
+      assert_equal true, reloaded.columns.first.collapsed?
+      assert_equal 1, reloaded.rows.first.outline_level
+      assert_equal true, reloaded.rows.first.collapsed?
+
+      official = ::RubyXL::Parser.parse(path)[0]
+      assert_equal 1, official.cols.first.outline_level
+      assert_equal true, official.cols.first.collapsed
+      assert_equal 1, official[0].outline_level
+      assert_equal true, official[0].collapsed
+    end
+  end
+
+  def test_shared_formulas_roundtrip
+    with_tempfile do |path|
+      Xlsxrb.write(path) do |w|
+        w.sheet("Shared") do |s|
+          s.row([1, 10, s.shared_formula("B1*2", ref: "C1:C2", shared_index: 0, cached_value: 20)])
+          s.row([2, 20, s.shared_formula(shared_index: 0, cached_value: 40)])
+        end
+      end
+
+      wb = Xlsxrb::Adapters::RubyXL::Parser.parse(path)
+      master = wb[0][0][2].formula
+      slave = wb[0][1][2].formula
+      assert_equal "B1*2", master.expression
+      assert_equal :shared, master.type
+      assert_equal "C1:C2", master.ref
+      assert_equal 0, master.shared_index
+      assert_equal "B2*2", slave.expression
+      assert_equal :shared, slave.type
+      assert_nil slave.ref
+      assert_equal 0, slave.shared_index
+
+      wb.write(path)
+
+      reloaded = Xlsxrb.load(path).sheet(0)
+      re_master = reloaded.rows[0].cells[2].formula
+      re_slave = reloaded.rows[1].cells[2].formula
+      assert_equal "B1*2", re_master.expression
+      assert_equal :shared, re_master.type
+      assert_equal "C1:C2", re_master.ref
+      assert_equal 0, re_master.shared_index
+      assert_equal "B2*2", re_slave.expression
+      assert_equal :shared, re_slave.type
+      assert_nil re_slave.ref
+      assert_equal 0, re_slave.shared_index
     end
   end
 end

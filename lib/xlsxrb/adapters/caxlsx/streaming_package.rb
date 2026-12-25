@@ -109,6 +109,7 @@ module Xlsxrb
             height: options[:height],
             hidden: options[:hidden] || false,
             custom_height: options[:custom_height] || !options[:height].nil?,
+            collapsed: options[:collapsed] || false,
             outline_level: options[:outline_level]
           )
           @row_count += 1
@@ -192,6 +193,8 @@ module Xlsxrb
           opts[:allow_blank] = opts.delete(:allowBlank) if opts.key?(:allowBlank)
           opts[:show_input_message] = opts.delete(:showInputMessage) if opts.key?(:showInputMessage)
           opts[:show_error_message] = opts.delete(:showErrorMessage) if opts.key?(:showErrorMessage)
+          opts[:hide_drop_down] = opts.delete(:showDropDown) if opts.key?(:showDropDown)
+          opts[:hide_drop_down] = opts.delete(:hideDropDown) if opts.key?(:hideDropDown)
           opts[:error_style] = opts.delete(:errorStyle) if opts.key?(:errorStyle)
           opts[:error_title] = opts.delete(:errorTitle) if opts.key?(:errorTitle)
           opts[:prompt_title] = opts.delete(:promptTitle) if opts.key?(:promptTitle)
@@ -246,7 +249,6 @@ module Xlsxrb
         def date1904=(v)
           Caxlsx.validate_boolean(v)
           @date1904 = v
-          @stream_writer.instance_variable_set(:@date1904, v)
           @stream_writer.workbook_properties(date1904: v)
         end
 
@@ -261,14 +263,14 @@ module Xlsxrb
           streaming_sheet = nil
 
           if block_given?
-            @stream_writer.sheet(name) do |_proxy|
-              streaming_sheet = StreamingWorksheet.new(self, name, @stream_writer)
+            @stream_writer.sheet(name) do |proxy|
+              streaming_sheet = StreamingWorksheet.new(self, name, proxy)
               @worksheets << streaming_sheet
               yield streaming_sheet
             end
           else
             @stream_writer.sheet(name)
-            streaming_sheet = StreamingWorksheet.new(self, name, @stream_writer)
+            streaming_sheet = StreamingWorksheet.new(self, name, @stream_writer[name])
             @worksheets << streaming_sheet
           end
 

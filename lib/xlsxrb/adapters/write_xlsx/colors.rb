@@ -165,7 +165,7 @@ module Xlsxrb
             end
           end
 
-          if defined?(Xlsxrb.to_hex_color) && (core_hex = Xlsxrb.to_hex_color(color_val))
+          if defined?(Xlsxrb::Colors.to_hex) && (core_hex = Xlsxrb::Colors.to_hex(color_val))
             return core_hex
           end
 

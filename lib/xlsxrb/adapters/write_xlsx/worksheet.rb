@@ -23,7 +23,15 @@ module Xlsxrb
         # Data validation keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
         XLSXRB_DATA_VALIDATION_KEYS = %i[
           type operator formula1 formula2 list allow_blank show_input_message show_error_message
-          show_drop_down ime_mode prompt_title prompt error_title error error_style
+          hide_drop_down ime_mode prompt_title prompt error_title error error_style
+        ].freeze #: Array[Symbol]
+
+        # Conditional format keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
+        XLSXRB_CONDITIONAL_FORMAT_KEYS = %i[
+          sqref columns rows except_rows type operator formula formulas priority dxf dxf_id format_id
+          font fill fill_color font_color bold italic underline font_name font_size stop_if_true
+          above_average equal_average std_dev rank percent bottom text time_period
+          color_scale colors data_bar color icon_set icon_style pivot
         ].freeze #: Array[Symbol]
 
         # Record representing a single cell entry in the worksheet
@@ -1109,12 +1117,12 @@ module Xlsxrb
             s_idx = fmt ? style_map[fmt] : nil
             col_unmapped = {}
             col_unmapped[:style_index] = s_idx if s_idx
-            col_unmapped[:collapsed] = true if info[:collapsed]
             cols_data << Xlsxrb::Elements::Column.new(
               index: c_idx,
               width: info[:width],
               hidden: info[:hidden] || false,
               outline_level: info[:level],
+              collapsed: info[:collapsed] || false,
               style_index: s_idx,
               unmapped_data: col_unmapped
             )
@@ -1624,7 +1632,7 @@ module Xlsxrb
           dv[:formula1] = opts[:minimum].to_s if opts[:minimum] && !dv[:formula1]
           dv[:formula2] = opts[:maximum].to_s if opts[:maximum] && !dv[:formula2]
           dv[:allow_blank] = [1, true].include?(opts[:ignore_blank]) unless opts[:ignore_blank].nil?
-          dv[:show_drop_down] = true if [0, false].include?(opts[:dropdown]) || opts[:show_drop_down] || opts[:show_dropdown]
+          dv[:hide_drop_down] = true if [0, false].include?(opts[:dropdown]) || opts[:show_drop_down] || opts[:show_dropdown] || opts[:hide_drop_down]
           dv[:ime_mode] = (opts[:ime_mode] || opts[:imeMode]).to_s if opts[:ime_mode] || opts[:imeMode]
           dv[:prompt_title] = opts[:input_title].to_s if opts[:input_title] && !dv[:prompt_title]
           dv[:prompt] = opts[:input_message].to_s if opts[:input_message] && !dv[:prompt]
@@ -1718,10 +1726,12 @@ module Xlsxrb
             cf[:bold] = true if fmt.bold?
             cf[:italic] = true if fmt.italic?
             cf[:underline] = true if fmt.underline?
-            cf[:size] = fmt.size if fmt.size
+            cf[:font_size] = fmt.size if fmt.size
           end
 
-          cf
+          cf[:formulas] = [cf.delete(:formula), cf.delete(:formula2)].compact if cf.key?(:formula2)
+
+          cf.slice(*XLSXRB_CONDITIONAL_FORMAT_KEYS)
         end
       end
     end

@@ -44,7 +44,7 @@ module Xlsxrb
 
         def to_h: () -> untyped
 
-        alias to_xlsxrb to_h
+        def to_xlsxrb: () -> untyped
       end
     end
   end

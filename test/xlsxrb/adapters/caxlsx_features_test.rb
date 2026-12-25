@@ -124,7 +124,7 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
       wb = Xlsxrb.load(path)
       sheet = wb.sheets.first
       dv = sheet.data_validations.first
-      assert_equal true, dv.to_h[:show_drop_down]
+      assert_equal true, dv.hide_drop_down?
       assert_equal "hiragana", dv.to_h[:ime_mode]
     end
   end
@@ -515,7 +515,30 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
     assert_equal({ summary_below: false, summary_right: false }, sheet.sheet_properties.to_h[:outline_properties])
     assert_equal true, sheet.sheet_view.to_h[:show_outline_symbols]
     assert_equal 2, sheet.columns.first.outline_level
-    assert_equal true, sheet.columns.first.unmapped_data[:collapsed]
+    assert_equal true, sheet.columns.first.collapsed?
+  end
+
+  def test_column_best_fit_and_collapsed_roundtrip
+    pkg = Xlsxrb::Adapters::Caxlsx::Package.new
+    ws = pkg.workbook.add_worksheet(name: "Cols")
+    ws.add_row(%w[Alpha Beta])
+    ws.column_widths(12, nil)
+    ws.column_info[0].collapsed = true
+    ws.column_info[0].outline_level = 1
+
+    ewb = pkg.workbook.to_xlsxrb
+    col = ewb.sheets.first.columns.first
+    assert_equal true, col.best_fit?
+    assert_equal true, col.collapsed?
+    assert_equal 1, col.outline_level
+
+    with_tempfile do |path|
+      assert pkg.serialize(path)
+      reloaded = Xlsxrb.load(path).sheet(0).columns.first
+      assert_equal true, reloaded.best_fit?
+      assert_equal true, reloaded.collapsed?
+      assert_equal 1, reloaded.outline_level
+    end
   end
 
   def test_tables_preservation

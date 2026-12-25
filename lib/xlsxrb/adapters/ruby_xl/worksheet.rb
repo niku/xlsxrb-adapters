@@ -1494,9 +1494,12 @@ module Xlsxrb
                           col_unmapped[:max] = cr.max if cr.max
                           Xlsxrb::Elements::Column.new(
                             index: [(cr.min || 1) - 1, 0].max,
+                            end_index: [(cr.max || cr.min || 1) - 1, 0].max,
                             width: cr.width,
                             hidden: cr.hidden || false,
                             custom_width: cr.custom_width || false,
+                            outline_level: cr.outline_level&.positive? ? cr.outline_level : nil,
+                            collapsed: cr.collapsed || false,
                             style_index: cr_style,
                             unmapped_data: col_unmapped
                           )

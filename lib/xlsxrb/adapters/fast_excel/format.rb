@@ -416,7 +416,7 @@ module Xlsxrb
         def to_font_hash
           color_hex = if self[:font_color]
                         val = self[:font_color]
-                        val.is_a?(Integer) ? format("%06X", val & 0xFFFFFF) : Xlsxrb.to_hex_color(val)
+                        val.is_a?(Integer) ? format("%06X", val & 0xFFFFFF) : Xlsxrb::Colors.to_hex(val)
                       end
           u_val = case self[:underline]
                   when 1, true, :single, :underline_single then :single

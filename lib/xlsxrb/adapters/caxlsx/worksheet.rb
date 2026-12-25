@@ -1374,7 +1374,7 @@ module Xlsxrb
                           allow_blank: dv.allowBlank,
                           show_input_message: dv.showInputMessage,
                           show_error_message: dv.showErrorMessage,
-                          show_drop_down: dv.showDropDown,
+                          hide_drop_down: dv.showDropDown,
                           ime_mode: (dv.respond_to?(:imeMode) ? dv.imeMode : nil),
                           error_style: dv.errorStyle,
                           error_title: dv.errorTitle,
@@ -1440,13 +1440,15 @@ module Xlsxrb
                           col_unmapped[:style_index] = col_style if col_style
                           col_unmapped[:min] = col.min if col.min
                           col_unmapped[:max] = col.max if col.max
-                          col_unmapped[:collapsed] = true if col.collapsed
                           Xlsxrb::Elements::Column.new(
                             index: [(col.min || 1) - 1, 0].max,
+                            end_index: [(col.max || col.min || 1) - 1, 0].max,
                             width: col.width,
                             hidden: col.hidden || false,
                             outline_level: col.outline_level,
                             custom_width: col.custom_width || false,
+                            best_fit: col.best_fit || false,
+                            collapsed: col.collapsed || false,
                             style_index: col_style,
                             unmapped_data: col_unmapped
                           )

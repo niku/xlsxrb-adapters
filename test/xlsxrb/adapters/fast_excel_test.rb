@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "stringio"
 
 class XlsxrbAdaptersFastExcelTest < Test::Unit::TestCase
   def test_constants_and_enums
@@ -33,7 +34,7 @@ class XlsxrbAdaptersFastExcelTest < Test::Unit::TestCase
   def test_close_without_worksheets_adds_a_default_worksheet
     wb = Xlsxrb::Adapters::FastExcel.open(constant_memory: false)
 
-    assert_equal ["Sheet1"], Xlsxrb.load(wb.read_string).sheets.map(&:name)
+    assert_equal ["Sheet1"], Xlsxrb.load(StringIO.new(wb.read_string)).sheets.map(&:name)
   end
 
   def test_date_num
