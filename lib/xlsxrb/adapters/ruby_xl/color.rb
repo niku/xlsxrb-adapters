@@ -17,7 +17,7 @@ module Xlsxrb
         def self.validate_color(color)
           return true if color.is_a?(String) && color.match?(COLOR_REGEX)
 
-          raise "Invalid color code: #{color.inspect}. Color must be a 6 or 8-digit hex string without #"
+          raise ArgumentError, "Invalid color code: #{color.inspect}. Color must be a 6 or 8-digit hex string without #"
         end
 
         # Converts String, Hash, or Color to a Color instance.

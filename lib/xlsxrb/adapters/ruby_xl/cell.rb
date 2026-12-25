@@ -222,6 +222,13 @@ module Xlsxrb
         #: () -> void
         def remove_formula
           @formula = nil
+          chain = workbook&.calculation_chain
+          return unless chain&.cells
+
+          chain.cells.reject! do |c|
+            ref = c.ref
+            ref && ref.first_row == @row && ref.first_col == @column
+          end
         end
 
         # Modifies the cell value and optionally updates its formula,
@@ -402,7 +409,7 @@ module Xlsxrb
         #: (?(Float | Integer) font_size) -> void
         def change_font_size(font_size = 10)
           validate_worksheet
-          raise "Argument must be a number" unless font_size.is_a?(Numeric)
+          raise ArgumentError, "Argument must be a number" unless font_size.is_a?(Numeric)
 
           font = get_cell_font.dup
           font.set_size(font_size)

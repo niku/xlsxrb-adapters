@@ -343,7 +343,7 @@ module Xlsxrb
         # @return [void]
         #: (Integer index) -> void
         def validate_nonnegative(index)
-          raise "Row and Column arguments must be nonnegative" if index.negative?
+          raise ArgumentError, "Row and Column arguments must be nonnegative" if index.negative?
         end
 
         # Ensures that a row (and optionally column) exists in the table.
@@ -562,7 +562,7 @@ module Xlsxrb
             end
             @rows[row]&.[]=(col, nil)
           else
-            raise "invalid shift option: #{shift.inspect}"
+            raise ArgumentError, "invalid shift option: #{shift.inspect}"
           end
 
           add_cell(row, col, data, formula)
@@ -603,7 +603,7 @@ module Xlsxrb
             last_r = @rows.last
             last_r&.[]=(column_index, nil)
           else
-            raise "invalid shift option: #{shift.inspect}"
+            raise ArgumentError, "invalid shift option: #{shift.inspect}"
           end
 
           old_cell

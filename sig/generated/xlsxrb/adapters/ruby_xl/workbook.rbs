@@ -3,6 +3,32 @@
 module Xlsxrb
   module Adapters
     module RubyXL
+      # Represents a calculation chain cell entry (<c> inside <calcChain>).
+      class CalculationChainCell
+        attr_accessor ref: Reference?
+
+        attr_accessor sheet_id: Integer?
+
+        attr_accessor in_child_chain: bool?
+
+        attr_accessor new_dep_level: bool?
+
+        attr_accessor new_thread: bool?
+
+        attr_accessor array: bool?
+
+        # : (?ref: Reference?, ?sheet_id: Integer?, ?in_child_chain: bool?, ?new_dep_level: bool?, ?new_thread: bool?, ?array: bool?) -> void
+        def initialize: (?ref: Reference?, ?sheet_id: Integer?, ?in_child_chain: bool?, ?new_dep_level: bool?, ?new_thread: bool?, ?array: bool?) -> void
+      end
+
+      # Represents a workbook calculation chain (<calcChain>).
+      class CalculationChain
+        attr_accessor cells: Array[CalculationChainCell]
+
+        # : (?Hash[Symbol, untyped] params) -> void
+        def initialize: (?Hash[Symbol, untyped] params) -> void
+      end
+
       # Represents a root container compatible with RubyXL root object.
       class Root
         attr_reader workbook: Workbook
@@ -67,6 +93,8 @@ module Xlsxrb
         attr_accessor defined_names: DefinedNames
 
         attr_accessor calc_pr: CalculationProperties
+
+        attr_accessor calculation_chain: CalculationChain?
 
         attr_accessor book_views: Array[WorkbookView]
 

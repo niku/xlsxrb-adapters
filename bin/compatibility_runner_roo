@@ -7,7 +7,7 @@ require "rbconfig"
 
 puts "=================================================="
 puts "Running Roo compatibility suite"
-puts "Target: Xlsxrb::Adapters::Roo (vs official roo 3.0.0)"
+puts "Target: Xlsxrb::Adapters::Roo (vs official roo 4.0.0)"
 puts "=================================================="
 
 test_files = Dir.glob(File.expand_path("../test/xlsxrb/adapters/roo*test.rb", __dir__)).sort

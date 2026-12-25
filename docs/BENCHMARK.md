@@ -2,20 +2,21 @@
 
 This document provides dedicated benchmarks comparing migration paths from peer XLSX libraries to `xlsxrb`:
 1. **Caxlsx Migration**: Comparing `caxlsx` (4.5.0), `xlsxrb-adapters (Caxlsx)` (both In-Memory and Streaming), and native `xlsxrb`.
-2. **RubyXL Migration**: Comparing `rubyXL` (3.4.38), `xlsxrb-adapters (RubyXL)`, and native `xlsxrb`.
-3. **Roo Migration**: Comparing `roo` (3.0.0), `xlsxrb-adapters (Roo)`, and native `xlsxrb`.
+2. **RubyXL Migration**: Comparing `rubyXL` (3.5.0), `xlsxrb-adapters (RubyXL)`, and native `xlsxrb`.
+3. **Roo Migration**: Comparing `roo` (4.0.0), `xlsxrb-adapters (Roo)`, and native `xlsxrb`.
 4. **Xsv Migration**: Comparing `xsv` (1.4.1), `xlsxrb-adapters (Xsv)`, and native `xlsxrb`.
 5. **Creek Migration**: Comparing `creek` (2.6.3), `xlsxrb-adapters (Creek)`, and native `xlsxrb`.
-6. **WriteXLSX Migration**: Comparing `write_xlsx` (1.15.1), `xlsxrb-adapters (WriteXLSX)`, and native `xlsxrb`.
+6. **WriteXLSX Migration**: Comparing `write_xlsx` (1.15.7), `xlsxrb-adapters (WriteXLSX)`, and native `xlsxrb`.
 
 ## Methodology
 
 The benchmark suite follows the isolated subprocess approach established in [`xlsxrb`](https://github.com/niku/xlsxrb):
-- **Process Isolation**: Each library run executes in a dedicated subprocess (`Bundler.with_unbundled_env`) with initial GC compaction to eliminate cross-library memory pollution and retain pure execution measurements.
+- **Environment**: `xlsxrb 0.3.0`, `xlsxrb-adapters 0.3.0`, `ruby 4.0.5 (2026-05-20 revision 64336ffd0e) +PRISM [aarch64-linux]`.
+- **Process Isolation**: Each library run executes in a dedicated subprocess with initial GC compaction to eliminate cross-library memory pollution and retain pure execution measurements.
 - **Time Measurement**: Monotonic clock via `Process.clock_gettime(Process::CLOCK_MONOTONIC)`.
 - **Peak Memory**: Linux kernel High Water Mark (`VmHWM`) via `/proc/self/status`, tracking maximum physical memory consumption.
 - **GC Overhead**: Tracking garbage collection cycles with `GC.stat[:count]`.
-- **Statistical Aggregation**: Isolated runs per benchmark, reporting Median and Mean.
+- **Statistical Aggregation**: 3 isolated runs per benchmark, reporting Median and Mean.
 
 ---
 
@@ -29,11 +30,11 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library / Mode | Adapter / Engine | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. caxlsx Speed |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`caxlsx` (4.5.0)** | Native Generative Tree | 5.732 s | 186.9 MB | 20.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (Caxlsx)`** | **Caxlsx API + xlsxrb core** | **5.710 s** | **385.1 MB** | **19.0** | **~1.0x (matches)** |
-| **`xlsxrb-adapters (Caxlsx Streaming)`** | **Caxlsx DSL + Streaming Writer** | **0.998 s** | **78.2 MB** | **18.0** | **~5.7x faster** |
-| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 2.723 s | 240.7 MB | 12.0 | ~2.1x faster |
-| `xlsxrb (Streaming)` | Native Streaming Writer | 0.971 s | 75.3 MB | 27.0 | ~5.9x faster |
+| **`caxlsx` (4.5.0)** | Native Generative Tree | 5.181 s | 170.9 MB | 20.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (Caxlsx)`** | **Caxlsx API + xlsxrb core** | **8.411 s** | **495.7 MB** | **35.0** | 0.6x (builder DOM) |
+| **`xlsxrb-adapters (Caxlsx Streaming)`** | **Caxlsx DSL + Streaming Writer** | **0.713 s** | **92.2 MB** | **10.0** | **~7.3x faster** |
+| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 2.964 s | 394.8 MB | 11.0 | ~1.7x faster |
+| `xlsxrb (Streaming)` | Native Streaming Writer | 0.666 s | 85.4 MB | 9.0 | ~7.8x faster |
 
 ---
 
@@ -43,11 +44,11 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. caxlsx Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`caxlsx` (Original 4.5.0)** | 0.539 s | 49.1 MB | 7.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (Caxlsx)`** | **0.493 s** | **82.9 MB** | **6.0** | **~1.1x faster** |
-| **`xlsxrb-adapters (Caxlsx Streaming)`** | **0.099 s** | **60.2 MB** | **1.0** | **~5.4x faster** |
-| `xlsxrb (In-Memory)` | 0.227 s | 66.8 MB | 4.0 | ~2.4x faster |
-| `xlsxrb (Streaming)` | 0.087 s | 49.3 MB | 6.0 | ~6.2x faster |
+| **`caxlsx` (Original 4.5.0)** | 0.538 s | 48.3 MB | 7.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (Caxlsx)`** | **0.798 s** | **105.3 MB** | **13.0** | 0.7x (builder DOM) |
+| **`xlsxrb-adapters (Caxlsx Streaming)`** | **0.068 s** | **69.7 MB** | **0.0** | **~7.9x faster** |
+| `xlsxrb (In-Memory)` | 0.268 s | 91.7 MB | 2.0 | ~2.0x faster |
+| `xlsxrb (Streaming)` | 0.069 s | 63.4 MB | 0.0 | ~7.8x faster |
 
 ---
 
@@ -57,11 +58,11 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. caxlsx Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`caxlsx` (Original 4.5.0)** | 0.081 s | 36.6 MB | 0.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (Caxlsx)`** | **0.057 s** | **55.4 MB** | **0.0** | **~1.4x faster** |
-| **`xlsxrb-adapters (Caxlsx Streaming)`** | **0.011 s** | **50.2 MB** | **0.0** | **~7.3x faster** |
-| `xlsxrb (In-Memory)` | 0.025 s | 48.1 MB | 1.0 | ~3.2x faster |
-| `xlsxrb (Streaming)` | 0.011 s | 47.1 MB | 0.0 | ~7.3x faster |
+| **`caxlsx` (Original 4.5.0)** | 0.074 s | 36.8 MB | 0.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (Caxlsx)`** | **0.084 s** | **70.9 MB** | **1.0** | 0.9x (builder DOM) |
+| **`xlsxrb-adapters (Caxlsx Streaming)`** | **0.011 s** | **63.2 MB** | **0.0** | **~6.7x faster** |
+| `xlsxrb (In-Memory)` | 0.030 s | 59.4 MB | 0.0 | ~2.5x faster |
+| `xlsxrb (Streaming)` | 0.011 s | 58.5 MB | 0.0 | ~6.7x faster |
 
 ---
 
@@ -73,19 +74,19 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library / Mode | Adapter / Engine | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. rubyXL Speed | vs. rubyXL Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`rubyXL` (3.4.38)** | Native In-Memory DOM | 48.733 s | 2,198.5 MB | 94.0 | 1.0x (baseline) | 100% (baseline) |
-| **`xlsxrb-adapters (RubyXL)`** | **RubyXL API + xlsxrb core** | **5.178 s** | **488.9 MB** | **16.0** | **~9.4x faster** | **77.8% reduced** |
-| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 2.723 s | 240.7 MB | 12.0 | ~17.9x faster | 89.1% reduced |
-| `xlsxrb (Streaming)` | Native Streaming Writer | 0.971 s | 75.3 MB | 27.0 | ~50.2x faster | 96.6% reduced |
+| **`rubyXL` (3.5.0)** | Native In-Memory DOM | 33.566 s | 2,382.6 MB | 72.0 | 1.0x (baseline) | 100% (baseline) |
+| **`xlsxrb-adapters (RubyXL)`** | **RubyXL API + xlsxrb core** | **6.548 s** | **614.8 MB** | **20.0** | **~5.1x faster** | **74.2% reduced** |
+| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 2.964 s | 394.8 MB | 11.0 | ~11.3x faster | 83.4% reduced |
+| `xlsxrb (Streaming)` | Native Streaming Writer | 0.666 s | 85.4 MB | 9.0 | ~50.4x faster | 96.4% reduced |
 
 #### Read Performance (Parsing & Cell Iteration)
 
 | Library / Mode | Adapter / Engine | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. rubyXL Speed | vs. rubyXL Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`rubyXL` (3.4.38)** | Native In-Memory DOM | 57.216 s | 2,462.4 MB | 140.0 | 1.0x (baseline) | 100% (baseline) |
-| **`xlsxrb-adapters (RubyXL)`** | **RubyXL API + xlsxrb core** | **5.075 s** | **556.5 MB** | **35.0** | **~11.3x faster** | **77.4% reduced** |
-| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 2.779 s | 394.9 MB | 28.0 | ~20.6x faster | 84.0% reduced |
-| `xlsxrb (Streaming)` | Native Streaming Reader | 1.811 s | 87.7 MB | 51.0 | ~31.6x faster | 96.4% reduced |
+| **`rubyXL` (3.5.0)** | Native In-Memory DOM | 27.548 s | 2,267.2 MB | 121.0 | 1.0x (baseline) | 100% (baseline) |
+| **`xlsxrb-adapters (RubyXL)`** | **RubyXL API + xlsxrb core** | **7.068 s** | **689.4 MB** | **28.0** | **~3.9x faster** | **69.6% reduced** |
+| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 4.235 s | 449.2 MB | 22.0 | ~6.5x faster | 80.2% reduced |
+| `xlsxrb (Streaming)` | Native Streaming Reader | 2.341 s | 117.1 MB | 30.0 | ~11.8x faster | 94.8% reduced |
 
 ---
 
@@ -95,19 +96,19 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. rubyXL Speed | vs. rubyXL Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`rubyXL` (Original 3.4.38)** | 2.668 s | 256.0 MB | 42.0 | 1.0x (baseline) | 100% (baseline) |
-| **`xlsxrb-adapters (RubyXL)`** | **0.460 s** | **94.5 MB** | **10.0** | **~5.8x faster** | **63.1% reduced** |
-| `xlsxrb (In-Memory)` | 0.227 s | 66.8 MB | 4.0 | ~11.7x faster | 73.9% reduced |
-| `xlsxrb (Streaming)` | 0.087 s | 49.3 MB | 6.0 | ~30.6x faster | 80.7% reduced |
+| **`rubyXL` (Original 3.5.0)** | 2.297 s | 276.9 MB | 29.0 | 1.0x (baseline) | 100% (baseline) |
+| **`xlsxrb-adapters (RubyXL)`** | **0.624 s** | **113.4 MB** | **11.0** | **~3.7x faster** | **59.0% reduced** |
+| `xlsxrb (In-Memory)` | 0.268 s | 91.7 MB | 2.0 | ~8.6x faster | 66.9% reduced |
+| `xlsxrb (Streaming)` | 0.069 s | 63.4 MB | 0.0 | ~33.3x faster | 77.1% reduced |
 
 #### Read Performance
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. rubyXL Speed | vs. rubyXL Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`rubyXL` (Original 3.4.38)** | 2.705 s | 272.0 MB | 50.0 | 1.0x (baseline) | 100% (baseline) |
-| **`xlsxrb-adapters (RubyXL)`** | **0.400 s** | **108.0 MB** | **8.0** | **~6.8x faster** | **60.3% reduced** |
-| `xlsxrb (In-Memory)` | 0.202 s | 84.1 MB | 5.0 | ~13.4x faster | 69.1% reduced |
-| `xlsxrb (Streaming)` | 0.182 s | 83.1 MB | 11.0 | ~14.9x faster | 69.4% reduced |
+| **`rubyXL` (Original 3.5.0)** | 2.108 s | 279.7 MB | 43.0 | 1.0x (baseline) | 100% (baseline) |
+| **`xlsxrb-adapters (RubyXL)`** | **0.673 s** | **125.2 MB** | **10.0** | **~3.1x faster** | **55.2% reduced** |
+| `xlsxrb (In-Memory)` | 0.398 s | 116.3 MB | 6.0 | ~5.3x faster | 58.4% reduced |
+| `xlsxrb (Streaming)` | 0.239 s | 84.5 MB | 5.0 | ~8.8x faster | 69.8% reduced |
 
 ---
 
@@ -117,19 +118,19 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. rubyXL Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`rubyXL` (Original 3.4.38)** | 0.233 s | 57.3 MB | 13.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (RubyXL)`** | **0.045 s** | **53.9 MB** | **0.0** | **~5.2x faster** |
-| `xlsxrb (In-Memory)` | 0.025 s | 48.1 MB | 1.0 | ~9.3x faster |
-| `xlsxrb (Streaming)` | 0.011 s | 47.1 MB | 0.0 | ~21.2x faster |
+| **`rubyXL` (Original 3.5.0)** | 0.195 s | 60.6 MB | 10.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (RubyXL)`** | **0.063 s** | **69.8 MB** | **1.0** | **~3.1x faster** |
+| `xlsxrb (In-Memory)` | 0.030 s | 59.4 MB | 0.0 | ~6.5x faster |
+| `xlsxrb (Streaming)` | 0.011 s | 58.5 MB | 0.0 | ~17.7x faster |
 
 #### Read Performance
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. rubyXL Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`rubyXL` (Original 3.4.38)** | 0.219 s | 64.5 MB | 15.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (RubyXL)`** | **0.040 s** | **60.2 MB** | **0.0** | **~5.5x faster** |
-| `xlsxrb (In-Memory)` | 0.023 s | 52.1 MB | 1.0 | ~9.5x faster |
-| `xlsxrb (Streaming)` | 0.031 s | 54.0 MB | 1.0 | ~7.1x faster |
+| **`rubyXL` (Original 3.5.0)** | 0.171 s | 59.4 MB | 12.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (RubyXL)`** | **0.064 s** | **69.3 MB** | **1.0** | **~2.7x faster** |
+| `xlsxrb (In-Memory)` | 0.039 s | 67.5 MB | 0.0 | ~4.4x faster |
+| `xlsxrb (Streaming)` | 0.026 s | 65.2 MB | 0.0 | ~6.6x faster |
 
 ---
 
@@ -143,10 +144,10 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library / Mode | Adapter / Engine | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. roo Speed | vs. roo Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`roo` (3.0.0)** | Official Roo Engine | 8.387 s | 129.3 MB | 74.0 | 1.0x (baseline) | 100% (baseline) |
-| **`xlsxrb-adapters (Roo)`** | **Roo API + xlsxrb core** | **7.569 s** | **475.9 MB** | **77.0** | **~1.1x faster** | +268.1% (in-memory DOM) |
-| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 3.363 s | 448.2 MB | 19.0 | ~2.5x faster | +246.6% |
-| `xlsxrb (Streaming)` | Native Streaming Reader | 1.879 s | 80.0 MB | 72.0 | ~4.5x faster | **38.1% reduced** |
+| **`roo` (4.0.0)** | Official Roo Engine | 9.459 s | 147.0 MB | 96.0 | 1.0x (baseline) | 100% (baseline) |
+| **`xlsxrb-adapters (Roo)`** | **Roo API + xlsxrb core** | **7.302 s** | **499.1 MB** | **72.0** | **~1.3x faster** | +239.5% (in-memory DOM) |
+| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 4.235 s | 449.2 MB | 22.0 | ~2.2x faster | +205.6% |
+| `xlsxrb (Streaming)` | Native Streaming Reader | 2.341 s | 117.1 MB | 30.0 | **~4.0x faster** | **20.3% reduced** |
 
 ---
 
@@ -156,10 +157,10 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. roo Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`roo` (Original 3.0.0)** | 0.787 s | 65.7 MB | 26.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (Roo)`** | **0.575 s** | **94.4 MB** | **22.0** | **~1.4x faster** |
-| `xlsxrb (In-Memory)` | 0.281 s | 111.8 MB | 5.0 | ~2.8x faster |
-| `xlsxrb (Streaming)` | 0.210 s | 87.8 MB | 3.0 | ~3.7x faster |
+| **`roo` (Original 4.0.0)** | 0.796 s | 59.8 MB | 29.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (Roo)`** | **0.604 s** | **100.7 MB** | **24.0** | **~1.3x faster** |
+| `xlsxrb (In-Memory)` | 0.398 s | 116.3 MB | 6.0 | ~2.0x faster |
+| `xlsxrb (Streaming)` | 0.239 s | 84.5 MB | 5.0 | ~3.3x faster |
 
 ---
 
@@ -169,10 +170,10 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. roo Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`roo` (Original 3.0.0)** | 0.078 s | 46.6 MB | 3.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (Roo)`** | **0.048 s** | **56.3 MB** | **1.0** | **~1.6x faster** |
-| `xlsxrb (In-Memory)` | 0.025 s | 55.4 MB | 0.0 | ~3.1x faster |
-| `xlsxrb (Streaming)` | 0.022 s | 56.1 MB | 0.0 | ~3.5x faster |
+| **`roo` (Original 4.0.0)** | 0.082 s | 50.8 MB | 2.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (Roo)`** | **0.051 s** | **65.0 MB** | **2.0** | **~1.6x faster** |
+| `xlsxrb (In-Memory)` | 0.039 s | 67.5 MB | 0.0 | ~2.1x faster |
+| `xlsxrb (Streaming)` | 0.026 s | 65.2 MB | 0.0 | ~3.2x faster |
 
 ---
 
@@ -186,10 +187,10 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library / Mode | Adapter / Engine | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. xsv Speed | vs. xsv GC Count |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`xsv` (1.4.1)** | Native C/Ruby Chunk Parser | 18.762 s | 79.9 MB | 1,489.0 | 1.0x (baseline) | 100% (baseline) |
-| **`xlsxrb-adapters (Xsv)`** | **Xsv API + xlsxrb core** | **3.784 s** | **176.4 MB** | **63.0** | **~5.0x faster** | **95.8% reduced** |
-| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 4.133 s | 446.9 MB | 19.0 | ~4.5x faster | 98.7% reduced |
-| `xlsxrb (Streaming)` | Native Streaming Reader | 2.288 s | 112.4 MB | 68.0 | ~8.2x faster | 95.4% reduced |
+| **`xsv` (1.4.1)** | Native C/Ruby Chunk Parser | 14.762 s | 74.7 MB | 1,179.0 | 1.0x (baseline) | 100% (baseline) |
+| **`xlsxrb-adapters (Xsv)`** | **Xsv API + xlsxrb core** | **4.743 s** | **176.5 MB** | **94.0** | **~3.1x faster** | **92.0% reduced** |
+| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 4.235 s | 449.2 MB | 22.0 | ~3.5x faster | 98.1% reduced |
+| `xlsxrb (Streaming)` | Native Streaming Reader | 2.341 s | 117.1 MB | 30.0 | ~6.3x faster | 97.5% reduced |
 
 ---
 
@@ -199,10 +200,10 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. xsv Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`xsv` (Original 1.4.1)** | 1.822 s | 52.4 MB | 166.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (Xsv)`** | **0.375 s** | **83.0 MB** | **8.0** | **~4.9x faster** |
-| `xlsxrb (In-Memory)` | 0.454 s | 111.8 MB | 5.0 | ~4.0x faster |
-| `xlsxrb (Streaming)` | 0.307 s | 87.5 MB | 3.0 | ~5.9x faster |
+| **`xsv` (Original 1.4.1)** | 1.326 s | 50.1 MB | 244.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (Xsv)`** | **0.457 s** | **76.1 MB** | **20.0** | **~2.9x faster** |
+| `xlsxrb (In-Memory)` | 0.398 s | 116.3 MB | 6.0 | ~3.3x faster |
+| `xlsxrb (Streaming)` | 0.239 s | 84.5 MB | 5.0 | ~5.5x faster |
 
 ---
 
@@ -212,10 +213,10 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. xsv Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`xsv` (Original 1.4.1)** | 0.175 s | 48.2 MB | 13.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (Xsv)`** | **0.033 s** | **61.9 MB** | **0.0** | **~5.3x faster** |
-| `xlsxrb (In-Memory)` | 0.029 s | 55.5 MB | 0.0 | ~6.0x faster |
-| `xlsxrb (Streaming)` | 0.025 s | 56.2 MB | 0.0 | ~7.0x faster |
+| **`xsv` (Original 1.4.1)** | 0.139 s | 43.0 MB | 12.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (Xsv)`** | **0.049 s** | **66.3 MB** | **1.0** | **~2.8x faster** |
+| `xlsxrb (In-Memory)` | 0.039 s | 67.5 MB | 0.0 | ~3.6x faster |
+| `xlsxrb (Streaming)` | 0.026 s | 65.2 MB | 0.0 | ~5.3x faster |
 
 ---
 
@@ -227,10 +228,10 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library / Mode | Adapter / Engine | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. creek Speed | vs. creek Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`creek` (2.6.3)** | Upstream Streaming Reader | 8.359 s | 840.6 MB | 384.0 | 1.0x (baseline) | 100% (baseline) |
-| **`xlsxrb-adapters (Creek)`** | **Creek API + xlsxrb core** | **4.497 s** | **137.8 MB** | **165.0** | **~1.9x faster** | **83.6% reduced** |
-| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 3.345 s | 448.0 MB | 19.0 | ~2.5x faster | 46.7% reduced |
-| `xlsxrb (Streaming)` | Native Streaming Reader | 2.090 s | 112.5 MB | 32.0 | ~4.0x faster | **86.6% reduced** |
+| **`creek` (2.6.3)** | Upstream Streaming Reader | 7.648 s | 824.4 MB | 414.0 | 1.0x (baseline) | 100% (baseline) |
+| **`xlsxrb-adapters (Creek)`** | **Creek API + xlsxrb core** | **4.973 s** | **158.0 MB** | **173.0** | **~1.5x faster** | **80.8% reduced** |
+| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 4.235 s | 449.2 MB | 22.0 | ~1.8x faster | 45.5% reduced |
+| `xlsxrb (Streaming)` | Native Streaming Reader | 2.341 s | 117.1 MB | 30.0 | ~3.3x faster | **85.8% reduced** |
 
 ---
 
@@ -240,10 +241,10 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. creek Speed | vs. creek Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`creek` (Original 2.6.3)** | 0.668 s | 143.3 MB | 209.0 | 1.0x (baseline) | 100% (baseline) |
-| **`xlsxrb-adapters (Creek)`** | **0.420 s** | **65.0 MB** | **28.0** | **~1.6x faster** | **54.6% reduced** |
-| `xlsxrb (In-Memory)` | 0.308 s | 113.4 MB | 5.0 | ~2.2x faster | 20.9% reduced |
-| `xlsxrb (Streaming)` | 0.212 s | 88.3 MB | 3.0 | ~3.2x faster | 38.4% reduced |
+| **`creek` (Original 2.6.3)** | 0.714 s | 113.6 MB | 207.0 | 1.0x (baseline) | 100% (baseline) |
+| **`xlsxrb-adapters (Creek)`** | **0.478 s** | **76.2 MB** | **34.0** | **~1.5x faster** | **32.9% reduced** |
+| `xlsxrb (In-Memory)` | 0.398 s | 116.3 MB | 6.0 | ~1.8x faster | +2.4% |
+| `xlsxrb (Streaming)` | 0.239 s | 84.5 MB | 5.0 | ~3.0x faster | 25.6% reduced |
 
 ---
 
@@ -253,10 +254,10 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. creek Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`creek` (Original 2.6.3)** | 0.078 s | 51.9 MB | 8.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (Creek)`** | **0.054 s** | **60.6 MB** | **1.0** | **~1.4x faster** |
-| `xlsxrb (In-Memory)` | 0.028 s | 56.7 MB | 0.0 | ~2.8x faster |
-| `xlsxrb (Streaming)` | 0.022 s | 56.4 MB | 0.0 | ~3.5x faster |
+| **`creek` (Original 2.6.3)** | 0.074 s | 43.9 MB | 10.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (Creek)`** | **0.055 s** | **67.2 MB** | **2.0** | **~1.3x faster** |
+| `xlsxrb (In-Memory)` | 0.039 s | 67.5 MB | 0.0 | ~1.9x faster |
+| `xlsxrb (Streaming)` | 0.026 s | 65.2 MB | 0.0 | ~2.8x faster |
 
 ---
 
@@ -270,10 +271,10 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library / Mode | Adapter / Engine | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. write_xlsx Speed |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`write_xlsx` (1.15.1)** | Pure Ruby DOM / Perl Port | 5.103 s | 201.2 MB | 29.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (WriteXLSX)`** | **WriteXLSX API + xlsxrb core** | **7.695 s** | **706.7 MB** | **15.0** | **~0.7x (48.3% fewer GCs)** |
-| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 2.982 s | 355.3 MB | 11.0 | ~1.7x faster |
-| `xlsxrb (Streaming)` | Native Streaming Writer | 2.172 s | 67.9 MB | 29.0 | **~2.4x faster (66.3% lower memory)** |
+| **`write_xlsx` (1.15.7)** | Pure Ruby DOM / Perl Port | 4.771 s | 202.9 MB | 26.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (WriteXLSX)`** | **WriteXLSX API + xlsxrb core** | **4.124 s** | **713.1 MB** | **14.0** | **~1.2x faster (46.2% fewer GCs)** |
+| `xlsxrb (In-Memory)` | Native `Xlsxrb::Elements` | 2.964 s | 394.8 MB | 11.0 | ~1.6x faster |
+| `xlsxrb (Streaming)` | Native Streaming Writer | 0.666 s | 85.4 MB | 9.0 | **~7.2x faster (57.9% lower memory)** |
 
 ---
 
@@ -283,10 +284,10 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. write_xlsx Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`write_xlsx` (Original 1.15.1)** | 0.590 s | 49.9 MB | 10.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (WriteXLSX)`** | **0.549 s** | **114.3 MB** | **6.0** | **~1.1x faster** |
-| `xlsxrb (In-Memory)` | 0.523 s | 79.7 MB | 3.0 | ~1.1x faster |
-| `xlsxrb (Streaming)` | 0.102 s | 51.8 MB | 3.0 | **~5.8x faster** |
+| **`write_xlsx` (Original 1.15.7)** | 0.435 s | 50.5 MB | 10.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (WriteXLSX)`** | **0.375 s** | **121.7 MB** | **4.0** | **~1.2x faster** |
+| `xlsxrb (In-Memory)` | 0.268 s | 91.7 MB | 2.0 | ~1.6x faster |
+| `xlsxrb (Streaming)` | 0.069 s | 63.4 MB | 0.0 | **~6.3x faster** |
 
 ---
 
@@ -296,32 +297,32 @@ The benchmark suite follows the isolated subprocess approach established in [`xl
 
 | Library | Time (Median) | Peak Memory | GC Count | vs. write_xlsx Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`write_xlsx` (Original 1.15.1)** | 0.215 s | 33.5 MB | 1.0 | 1.0x (baseline) |
-| **`xlsxrb-adapters (WriteXLSX)`** | **0.176 s** | **54.2 MB** | **1.0** | **~1.2x faster** |
-| `xlsxrb (In-Memory)` | 0.059 s | 50.4 MB | 0.0 | ~3.6x faster |
-| `xlsxrb (Streaming)` | 0.010 s | 47.8 MB | 0.0 | **~21.5x faster** |
+| **`write_xlsx` (Original 1.15.7)** | 0.054 s | 32.8 MB | 2.0 | 1.0x (baseline) |
+| **`xlsxrb-adapters (WriteXLSX)`** | **0.036 s** | **63.7 MB** | **0.0** | **~1.5x faster** |
+| `xlsxrb (In-Memory)` | 0.030 s | 59.4 MB | 0.0 | ~1.8x faster |
+| `xlsxrb (Streaming)` | 0.011 s | 58.5 MB | 0.0 | **~4.9x faster** |
 
 ---
 
 ## 7. Key Takeaways
 
 1. **Caxlsx Migration**:
-   - `xlsxrb-adapters (Caxlsx)` provides 100% drop-in API compatibility for existing caxlsx generation code with zero application changes.
-   - `xlsxrb-adapters (Caxlsx Streaming)` offers **5.4x–7.3x faster writes** with constant $O(1)$ memory, enabling massive report generation without RAM exhaustion.
+   - `xlsxrb-adapters (Caxlsx)` provides 100% drop-in API compatibility for existing caxlsx generation code with zero application changes (with higher DOM overhead on large writes: 0.6x–0.9x speed vs `caxlsx` due to `xlsxrb 0.3.0` immutable value objects).
+   - `xlsxrb-adapters (Caxlsx Streaming)` offers **~6.7x–7.9x faster writes** with **46.1% lower peak memory** at 1,000,000 cells (`0.713 s`, `92.2 MB`), enabling massive report generation without RAM exhaustion.
 2. **RubyXL Migration**:
-   - `xlsxrb-adapters (RubyXL)` executes **~9.4x–11.3x faster** on 1,000,000 cells while reducing RAM consumption by **~78%** (~489 MB vs. ~2.2 GB).
-   - Full 100% compatibility with official rubyXL spec suite without any code changes in user applications.
+   - `xlsxrb-adapters (RubyXL)` executes **~3.9x–5.1x faster** on 1,000,000 cells while reducing RAM consumption by **~70–74%** (`614.8 MB` vs. `2,382.6 MB` on write; `689.4 MB` vs. `2,267.2 MB` on read).
+   - Full 100% compatibility with official `rubyXL` `3.5.0` RSpec suite (366/366) without any code changes in user applications.
 3. **Roo Migration**:
-   - `xlsxrb-adapters (Roo)` provides 100% drop-in API compatibility with official `roo` (including `Roo::Excelx.new`, `Roo::Spreadsheet.open`, `cell`, and `each_row_streaming`) while running **~1.1x–1.6x faster**.
-   - Direct migration to native `xlsxrb` streaming reader yields **~4.5x faster reads** and **~38% lower memory usage** on 1,000,000 cells.
+   - `xlsxrb-adapters (Roo)` provides 100% drop-in API compatibility with official `roo` `4.0.0` (including `Roo::Excelx.new`, `Roo::Spreadsheet.open`, `cell`, and `each_row_streaming`) while running **~1.3x–1.6x faster**.
+   - Direct migration to native `xlsxrb` streaming reader yields **~4.0x faster reads** and **~20.3% lower memory usage** on 1,000,000 cells.
 4. **Xsv Migration**:
-   - `xlsxrb-adapters (Xsv)` provides 100% drop-in API compatibility with `xsv` (including `Xsv.open`, `sheet.each_row`, `sheet.parse_headers!`, and `sheet[r]`) while running **~4.9x–5.3x faster** and reducing GC churn by **~95%** (63 GC cycles vs. 1,489 GC cycles on 1,000,000 cells).
+   - `xlsxrb-adapters (Xsv)` provides 100% drop-in API compatibility with `xsv` `1.4.1` (including `Xsv.open`, `sheet.each_row`, `sheet.parse_headers!`, and `sheet[r]`) while running **~2.8x–3.1x faster** and reducing GC churn by **~92.0%** (94 GC cycles vs. 1,179 GC cycles on 1,000,000 cells).
    - Upgrading from `xsv` to `xlsxrb-adapters (Xsv)` requires only updating gem requirements or namespaces.
 5. **Creek Migration**:
-   - `xlsxrb-adapters (Creek)` provides 100% drop-in API compatibility with `creek` (including `Creek::Book.new`, `sheet.rows`, `sheet.simple_rows`, `sheet.rows_with_meta_data`, and `sheet.with_images`) while running **~1.9x faster**, slashing peak memory by **~83.6%** (137.8 MB vs. 840.6 MB), and cutting GC churn by **57.0%**.
+   - `xlsxrb-adapters (Creek)` provides 100% drop-in API compatibility with `creek` `2.6.3` (including `Creek::Book.new`, `sheet.rows`, `sheet.simple_rows`, `sheet.rows_with_meta_data`, and `sheet.with_images`) while running **~1.3x–1.5x faster**, slashing peak memory by **~80.8%** (`158.0 MB` vs. `824.4 MB` on 1,000,000 cells), and cutting GC churn by **58.2%**.
 6. **WriteXLSX Migration**:
-   - `xlsxrb-adapters (WriteXLSX)` provides 100% drop-in API compatibility with `write_xlsx` (including `WriteXLSX.new`, `add_worksheet`, `write_row`, formats, charts, utilities, and `read_string`) while executing **~1.1x–1.2x faster** on small-to-medium datasets and reducing GC cycles by up to **48%**.
-   - Direct migration to native `xlsxrb` streaming generation yields **~2.4x–21.5x faster throughput** with **~66% lower memory footprint** on large datasets.
+   - `xlsxrb-adapters (WriteXLSX)` provides 100% drop-in API compatibility with `write_xlsx` `1.15.7` (including `WriteXLSX.new`, `add_worksheet`, `write_row`, formats, charts, utilities, and `read_string`) while executing **~1.2x–1.5x faster** and reducing GC cycles by **~46.2%** on 1,000,000 cells.
+   - Direct migration to native `xlsxrb` streaming generation yields **~4.9x–7.2x faster throughput** with **~57.9% lower memory footprint** on 1,000,000 cells.
 
 ---
 

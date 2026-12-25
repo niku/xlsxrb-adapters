@@ -17,6 +17,36 @@ require_relative "shared_strings"
 module Xlsxrb
   module Adapters
     module RubyXL
+      # Represents a calculation chain cell entry (<c> inside <calcChain>).
+      class CalculationChainCell
+        attr_accessor :ref #: Reference?
+        attr_accessor :sheet_id #: Integer?
+        attr_accessor :in_child_chain #: bool?
+        attr_accessor :new_dep_level #: bool?
+        attr_accessor :new_thread #: bool?
+        attr_accessor :array #: bool?
+
+        #: (?ref: Reference?, ?sheet_id: Integer?, ?in_child_chain: bool?, ?new_dep_level: bool?, ?new_thread: bool?, ?array: bool?) -> void
+        def initialize(ref: nil, sheet_id: nil, in_child_chain: nil, new_dep_level: nil, new_thread: nil, array: nil)
+          @ref = ref
+          @sheet_id = sheet_id
+          @in_child_chain = in_child_chain
+          @new_dep_level = new_dep_level
+          @new_thread = new_thread
+          @array = array
+        end
+      end
+
+      # Represents a workbook calculation chain (<calcChain>).
+      class CalculationChain
+        attr_accessor :cells #: Array[CalculationChainCell]
+
+        #: (?Hash[Symbol, untyped] params) -> void
+        def initialize(params = {})
+          @cells = params[:cells] || []
+        end
+      end
+
       # Represents a root container compatible with RubyXL root object.
       class Root
         attr_reader :workbook #: Workbook
@@ -68,6 +98,7 @@ module Xlsxrb
         attr_accessor :date1904 #: bool
         attr_accessor :defined_names #: DefinedNames
         attr_accessor :calc_pr #: CalculationProperties
+        attr_accessor :calculation_chain #: CalculationChain?
         attr_accessor :book_views #: Array[WorkbookView]
         # Accepted for RubyXL compatibility. xlsxrb does not carry <mc:AlternateContent>, so it is never written.
         attr_accessor :mc_alternate_content #: untyped
@@ -307,6 +338,7 @@ module Xlsxrb
           @date1904 = date1904
           @defined_names = DefinedNames.new
           @calc_pr = CalculationProperties.new
+          @calculation_chain = nil
           @book_views = [WorkbookView.new]
           @workbook_properties = WorkbookProperties.new(date1904: date1904)
           @mc_alternate_content = nil

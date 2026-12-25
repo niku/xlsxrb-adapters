@@ -18,6 +18,8 @@ Until 1.0.0, the major and minor version numbers track `xlsxrb`; patch versions 
   - Normalize OOXML enum inputs to canonical `snake_case` `Symbol`s (and stringify RubyXL enum/style fields where required for RubyXL compatibility).
   - Use `Xlsxrb.date_to_serial` for plain `Date` values instead of `Xlsxrb.time_to_serial`.
   - Avoid mutating deeply frozen objects returned by `xlsxrb` `0.3.0`.
+- Support `rubyXL` `3.5.0` compatibility: raise `ArgumentError` instead of `RuntimeError` for invalid indices, shift options, color codes, and font sizes, and add `CalculationChain` / `CalculationChainCell` handling in `Cell#remove_formula`.
+- Update peer gem baselines in `Gemfile.lock`, runners, and benchmarks (`roo` `4.0.0`, `rubyXL` `3.5.0`, `fast_excel` `0.6.1`, `write_xlsx` `1.15.7`) and refresh `README.md` / `docs/BENCHMARK.md` measurements for `xlsxrb` `0.3.0`.
 
 ## [0.2.0] - 2026-12-25
 

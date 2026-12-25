@@ -7,7 +7,7 @@ require "rbconfig"
 
 puts "=================================================="
 puts "Running FastExcel compatibility suite"
-puts "Target: Xlsxrb::Adapters::FastExcel (vs official fast_excel 0.5.0)"
+puts "Target: Xlsxrb::Adapters::FastExcel (vs official fast_excel 0.6.1)"
 puts "=================================================="
 
 test_files = Dir.glob(File.expand_path("../test/xlsxrb/adapters/fast_excel*test.rb", __dir__)).sort

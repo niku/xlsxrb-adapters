@@ -7,7 +7,7 @@ require "rbconfig"
 
 puts "=================================================="
 puts "Running WriteXLSX compatibility suite"
-puts "Target: Xlsxrb::Adapters::WriteXLSX (vs official write_xlsx 1.15.1)"
+puts "Target: Xlsxrb::Adapters::WriteXLSX (vs official write_xlsx 1.15.7)"
 puts "=================================================="
 
 test_files = Dir.glob(File.expand_path("../test/xlsxrb/adapters/write_xlsx*test.rb", __dir__)).sort

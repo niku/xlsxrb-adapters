@@ -464,11 +464,11 @@ if %w[all caxlsx rubyxl write_xlsx fast_excel xlsxtream].include?(CATEGORY)
   end
   if %w[all write_xlsx].include?(CATEGORY)
     write_targets << ["xlsxrb-adapters (WriteXLSX)", "xlsxrb_adapters_write_xlsx"]
-    write_targets << ["write_xlsx (Original 1.15.1)", "write_xlsx"]
+    write_targets << ["write_xlsx (Original 1.15.7)", "write_xlsx"]
   end
   if %w[all fast_excel].include?(CATEGORY)
     write_targets << ["xlsxrb-adapters (FastExcel)", "xlsxrb_adapters_fast_excel"]
-    write_targets << ["fast_excel (Original 0.5.0)", "fast_excel"]
+    write_targets << ["fast_excel (Original 0.6.1)", "fast_excel"]
   end
   if %w[all xlsxtream].include?(CATEGORY)
     write_targets << ["xlsxrb-adapters (Xlsxtream)", "xlsxrb_adapters_xlsxtream"]
@@ -501,7 +501,7 @@ if %w[all rubyxl roo xsv creek simple_xlsx_reader].include?(CATEGORY)
   end
   if %w[all roo].include?(CATEGORY)
     read_targets << ["xlsxrb-adapters (Roo)", "xlsxrb_adapters_roo"]
-    read_targets << ["roo (Original 3.0.0)", "roo"]
+    read_targets << ["roo (Original 4.0.0)", "roo"]
   end
   if %w[all xsv].include?(CATEGORY)
     read_targets << ["xlsxrb-adapters (Xsv)", "xlsxrb_adapters_xsv"]

@@ -749,7 +749,7 @@ bundle exec rake test:caxlsx
 
 ### RubyXL Compatibility (`Xlsxrb::Adapters::RubyXL`)
 
-Verified directly against the official `rubyXL` (3.4.38) RSpec test suite without monkey-patching:
+Verified directly against the official `rubyXL` (3.5.0) RSpec test suite without monkey-patching:
 
 #### Feature Compatibility Matrix
 
@@ -771,15 +771,15 @@ Verified directly against the official `rubyXL` (3.4.38) RSpec test suite withou
 | Test Suite | Scope | Total Tests | Passed | Failed | Pass Rate |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `worksheet_spec.rb` | Worksheet manipulation, cell addition, and row operations | 233 | 233 | 0 | 100.0% |
-| `cell_spec.rb` | Cell values, types, formatting, and formulas | 75 | 75 | 0 | 100.0% |
+| `cell_spec.rb` | Cell values, types, formatting, and formulas | 76 | 76 | 0 | 100.0% |
 | `workbook_spec.rb` | Workbook structure, sheet management, and serialization | 26 | 26 | 0 | 100.0% |
-| `reference_spec.rb` | A1/R1C1 reference conversions and bounding box calculations | 10 | 10 | 0 | 100.0% |
+| `reference_spec.rb` | A1/R1C1 reference conversions and bounding box calculations | 12 | 12 | 0 | 100.0% |
 | `parser_spec.rb` | Parsing XLSX files, buffers, and binary streams | 8 | 8 | 0 | 100.0% |
 | `stylesheet_spec.rb` | Stylesheet definitions and formatting rules | 4 | 4 | 0 | 100.0% |
 | `color_spec.rb` | Color translation and validation | 3 | 3 | 0 | 100.0% |
 | `rgb_color_spec.rb` | RGB color conversions and hex definitions | 2 | 2 | 0 | 100.0% |
 | `text_spec.rb` | Text escaping and rich text run elements | 2 | 2 | 0 | 100.0% |
-| **Total** | **Official rubyXL RSpec Suite Verification** | **363** | **363** | **0** | **100.0%** |
+| **Total** | **Official rubyXL RSpec Suite Verification** | **366** | **366** | **0** | **100.0%** |
 
 Run the official rubyXL compatibility suite:
 ```bash
@@ -788,7 +788,7 @@ bundle exec rake compatibility:ruby_xl
 
 ### Roo Compatibility (`Xlsxrb::Adapters::Roo`)
 
-Verified against official Roo (3.0.0) fixtures and Excelx behavior across the full feature scope documented in [Excel (xlsx and xlsm) support](https://github.com/roo-rb/roo#excel-xlsx-and-xlsm-support):
+Verified against official Roo (4.0.0) fixtures and Excelx behavior across the full feature scope documented in [Excel (xlsx and xlsm) support](https://github.com/roo-rb/roo#excel-xlsx-and-xlsm-support):
 
 #### Feature Compatibility Matrix
 
@@ -889,7 +889,7 @@ bundle exec rake test:creek
 
 ### FastExcel Compatibility (`Xlsxrb::Adapters::FastExcel`)
 
-Verified against official `fast_excel` (0.5.0) behavior across the full feature scope documented in [fast_excel repository](https://github.com/Paxa/fast_excel):
+Verified against official `fast_excel` (0.6.1) behavior across the full feature scope documented in [fast_excel repository](https://github.com/Paxa/fast_excel):
 
 #### Feature Compatibility Matrix
 
@@ -920,7 +920,7 @@ bundle exec rake test:fast_excel
 
 ### WriteXLSX Compatibility (`Xlsxrb::Adapters::WriteXLSX`)
 
-Verified against official `write_xlsx` (1.15.1) behavior across the full feature scope documented in [write_xlsx repository](https://github.com/cxn03651/write_xlsx):
+Verified against official `write_xlsx` (1.15.7) behavior across the full feature scope documented in [write_xlsx repository](https://github.com/cxn03651/write_xlsx):
 
 #### Feature Compatibility Matrix
 
@@ -1002,78 +1002,78 @@ bin/compatibility_runner all
 
 ## Performance & Memory Footprint
 
-`xlsxrb-adapters` organizes performance benchmarks around your specific migration path:
+Measured with `xlsxrb` `0.3.0` / `xlsxrb-adapters` `0.3.0` on `ruby 4.0.5 (2026-05-20 revision 64336ffd0e) +PRISM [aarch64-linux]` (3 isolated runs per benchmark; median reported). `xlsxrb-adapters` organizes performance benchmarks around your specific migration path:
 
 ### 1. Caxlsx Migration: 1,000,000 cells (100,000 rows × 10 cols)
 
-Official `caxlsx` is a write-only library designed for building and exporting spreadsheets. `xlsxrb-adapters (Caxlsx)` provides 100% drop-in compatibility for writing existing caxlsx workflows, and offers `StreamingPackage` for high-throughput, low-memory streaming generation:
+Official `caxlsx` is a write-only library designed for building and exporting spreadsheets. `xlsxrb-adapters (Caxlsx)` provides 100% drop-in compatibility for writing existing caxlsx workflows, and offers `StreamingPackage` for high-throughput, low-memory streaming generation (**~7.3x faster** with **46.1% less memory** than `caxlsx` on 1,000,000 cells):
 
 | Operation | Library / Mode | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. caxlsx Speed | vs. caxlsx Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Write** | `caxlsx` (4.5.0) | 5.732 s | 186.9 MB | 20.0 | 1.0x (baseline) | 100% (baseline) |
-| | **`xlsxrb-adapters (Caxlsx)`** | **5.710 s** | **385.1 MB** | **19.0** | **~1.0x (matches)** | +106.0% (builder DOM) |
-| | **`xlsxrb-adapters (Streaming)`** | **0.998 s** | **78.2 MB** | **18.0** | **~5.7x faster** | **58.2% reduced** |
-| | `xlsxrb (In-Memory)` | 2.723 s | 240.7 MB | 12.0 | ~2.1x faster | +28.8% |
-| | `xlsxrb (Streaming)` | 0.971 s | 75.3 MB | 27.0 | ~5.9x faster | **59.7% reduced** |
+| **Write** | `caxlsx` (4.5.0) | 5.181 s | 170.9 MB | 20.0 | 1.0x (baseline) | 100% (baseline) |
+| | **`xlsxrb-adapters (Caxlsx)`** | **8.411 s** | **495.7 MB** | **35.0** | 0.6x (builder DOM) | +190.1% (builder DOM) |
+| | **`xlsxrb-adapters (Streaming)`** | **0.713 s** | **92.2 MB** | **10.0** | **~7.3x faster** | **46.1% reduced** |
+| | `xlsxrb (In-Memory)` | 2.964 s | 394.8 MB | 11.0 | ~1.7x faster | +131.0% |
+| | `xlsxrb (Streaming)` | 0.666 s | 85.4 MB | 9.0 | **~7.8x faster** | **50.0% reduced** |
 
 ### 2. RubyXL Migration: 1,000,000 cells (100,000 rows × 10 cols)
 
-`rubyXL` is architected as an in-memory Document Object Model (DOM) library. For data-intensive pipelines (100,000+ rows) where throughput and RAM usage dominate, `xlsxrb-adapters (RubyXL)` achieves **~9–11x faster execution** and **~77–78% lower memory usage**:
+`rubyXL` is architected as an in-memory Document Object Model (DOM) library. For data-intensive pipelines (100,000+ rows) where throughput and RAM usage dominate, `xlsxrb-adapters (RubyXL)` achieves **~3.9–5.1x faster execution** and **~70–74% lower memory usage**:
 
 | Operation | Library / Mode | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. rubyXL Speed | vs. rubyXL Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Write** | `rubyXL` (3.4.38) | 48.733 s | 2,198.5 MB | 94.0 | 1.0x (baseline) | 100% (baseline) |
-| | **`xlsxrb-adapters (RubyXL)`** | **5.178 s** | **488.9 MB** | **16.0** | **~9.4x faster** | **77.8% reduced** |
-| | `xlsxrb (In-Memory)` | 2.723 s | 240.7 MB | 12.0 | ~17.9x faster | 89.1% reduced |
-| | `xlsxrb (Streaming)` | 0.971 s | 75.3 MB | 27.0 | ~50.2x faster | 96.6% reduced |
-| **Read** | `rubyXL` (3.4.38) | 57.216 s | 2,462.4 MB | 140.0 | 1.0x (baseline) | 100% (baseline) |
-| | **`xlsxrb-adapters (RubyXL)`** | **5.075 s** | **556.5 MB** | **35.0** | **~11.3x faster** | **77.4% reduced** |
-| | `xlsxrb (In-Memory)` | 2.779 s | 394.9 MB | 28.0 | ~20.6x faster | 84.0% reduced |
-| | `xlsxrb (Streaming)` | 1.811 s | 87.7 MB | 51.0 | ~31.6x faster | 96.4% reduced |
+| **Write** | `rubyXL` (3.5.0) | 33.566 s | 2,382.6 MB | 72.0 | 1.0x (baseline) | 100% (baseline) |
+| | **`xlsxrb-adapters (RubyXL)`** | **6.548 s** | **614.8 MB** | **20.0** | **~5.1x faster** | **74.2% reduced** |
+| | `xlsxrb (In-Memory)` | 2.964 s | 394.8 MB | 11.0 | ~11.3x faster | 83.4% reduced |
+| | `xlsxrb (Streaming)` | 0.666 s | 85.4 MB | 9.0 | ~50.4x faster | 96.4% reduced |
+| **Read** | `rubyXL` (3.5.0) | 27.548 s | 2,267.2 MB | 121.0 | 1.0x (baseline) | 100% (baseline) |
+| | **`xlsxrb-adapters (RubyXL)`** | **7.068 s** | **689.4 MB** | **28.0** | **~3.9x faster** | **69.6% reduced** |
+| | `xlsxrb (In-Memory)` | 4.235 s | 449.2 MB | 22.0 | ~6.5x faster | 80.2% reduced |
+| | `xlsxrb (Streaming)` | 2.341 s | 117.1 MB | 30.0 | ~11.8x faster | 94.8% reduced |
 
 ### 3. Roo Migration: 1,000,000 cells (100,000 rows × 10 cols)
 
-Official `roo` is a widely adopted spreadsheet extraction and parsing library. `xlsxrb-adapters (Roo)` provides 100% drop-in API compatibility for existing Roo codebases (supporting `Roo::Excelx.new`, `Roo::Spreadsheet.open`, cell lookups, formats, and `each_row_streaming`) while executing **~1.1x–1.6x faster**. For memory-critical pipelines, native `xlsxrb` streaming reader achieves **~4.5x faster throughput** with **~38% lower memory usage**:
+Official `roo` is a widely adopted spreadsheet extraction and parsing library. `xlsxrb-adapters (Roo)` provides 100% drop-in API compatibility for existing Roo codebases (supporting `Roo::Excelx.new`, `Roo::Spreadsheet.open`, cell lookups, formats, and `each_row_streaming`) while executing **~1.3x–1.6x faster**. For memory-critical pipelines, native `xlsxrb` streaming reader achieves **~4.0x faster throughput** with **~20.3% lower memory usage**:
 
 | Operation | Library / Mode | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. roo Speed | vs. roo Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Read** | `roo` (3.0.0) | 8.387 s | 129.3 MB | 74.0 | 1.0x (baseline) | 100% (baseline) |
-| | **`xlsxrb-adapters (Roo)`** | **7.569 s** | **475.9 MB** | **77.0** | **~1.1x faster** | +268.1% (in-memory DOM) |
-| | `xlsxrb (In-Memory)` | 3.363 s | 448.2 MB | 19.0 | ~2.5x faster | +246.6% |
-| | `xlsxrb (Streaming)` | 1.879 s | 80.0 MB | 72.0 | ~4.5x faster | **38.1% reduced** |
+| **Read** | `roo` (4.0.0) | 9.459 s | 147.0 MB | 96.0 | 1.0x (baseline) | 100% (baseline) |
+| | **`xlsxrb-adapters (Roo)`** | **7.302 s** | **499.1 MB** | **72.0** | **~1.3x faster** | +239.5% (in-memory DOM) |
+| | `xlsxrb (In-Memory)` | 4.235 s | 449.2 MB | 22.0 | ~2.2x faster | +205.6% |
+| | `xlsxrb (Streaming)` | 2.341 s | 117.1 MB | 30.0 | **~4.0x faster** | **20.3% reduced** |
 
 ### 4. Xsv Migration: 1,000,000 cells (100,000 rows × 10 cols)
 
-[`xsv`](https://github.com/martijn/xsv) is a fast, lightweight streaming XLSX parser designed for extracting data from tabular worksheets. `xlsxrb-adapters (Xsv)` provides 100% drop-in API compatibility for existing `xsv` workflows while running **~5.0x faster** and reducing GC churn by **~95.8%**:
+[`xsv`](https://github.com/martijn/xsv) is a fast, lightweight streaming XLSX parser designed for extracting data from tabular worksheets. `xlsxrb-adapters (Xsv)` provides 100% drop-in API compatibility for existing `xsv` workflows while running **~3.1x faster** and reducing GC churn by **~92.0%**:
 
 | Operation | Library / Mode | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. xsv Speed | vs. xsv GC Count |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Read** | `xsv` (1.4.1) | 18.762 s | 79.9 MB | 1,489.0 | 1.0x (baseline) | 100% (baseline) |
-| | **`xlsxrb-adapters (Xsv)`** | **3.784 s** | **176.4 MB** | **63.0** | **~5.0x faster** | **95.8% reduced** |
-| | `xlsxrb (In-Memory)` | 4.133 s | 446.9 MB | 19.0 | ~4.5x faster | 98.7% reduced |
-| | `xlsxrb (Streaming)` | 2.288 s | 112.4 MB | 68.0 | ~8.2x faster | 95.4% reduced |
+| **Read** | `xsv` (1.4.1) | 14.762 s | 74.7 MB | 1,179.0 | 1.0x (baseline) | 100% (baseline) |
+| | **`xlsxrb-adapters (Xsv)`** | **4.743 s** | **176.5 MB** | **94.0** | **~3.1x faster** | **92.0% reduced** |
+| | `xlsxrb (In-Memory)` | 4.235 s | 449.2 MB | 22.0 | ~3.5x faster | 98.1% reduced |
+| | `xlsxrb (Streaming)` | 2.341 s | 117.1 MB | 30.0 | ~6.3x faster | 97.5% reduced |
 
 ### 5. Creek Migration: 1,000,000 cells (100,000 rows × 10 cols)
 
-Official `creek` is a stream-based XLSX parser designed for reading large files with low memory. `xlsxrb-adapters (Creek)` provides 100% drop-in API compatibility for existing `creek` workflows while running **~1.9x faster**, reducing peak memory by **~83.6%**, and cutting GC cycles by **~57.0%**:
+Official `creek` is a stream-based XLSX parser designed for reading large files with low memory. `xlsxrb-adapters (Creek)` provides 100% drop-in API compatibility for existing `creek` workflows while running **~1.5x faster**, reducing peak memory by **~80.8%**, and cutting GC cycles by **~58.2%**:
 
 | Operation | Library / Mode | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. creek Speed | vs. creek Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Read** | `creek` (2.6.3) | 8.359 s | 840.6 MB | 384.0 | 1.0x (baseline) | 100% (baseline) |
-| | **`xlsxrb-adapters (Creek)`** | **4.497 s** | **137.8 MB** | **165.0** | **~1.9x faster** | **83.6% reduced** |
-| | `xlsxrb (In-Memory)` | 3.345 s | 448.0 MB | 19.0 | ~2.5x faster | 46.7% reduced |
-| | `xlsxrb (Streaming)` | 2.090 s | 112.5 MB | 32.0 | ~4.0x faster | **86.6% reduced** |
+| **Read** | `creek` (2.6.3) | 7.648 s | 824.4 MB | 414.0 | 1.0x (baseline) | 100% (baseline) |
+| | **`xlsxrb-adapters (Creek)`** | **4.973 s** | **158.0 MB** | **173.0** | **~1.5x faster** | **80.8% reduced** |
+| | `xlsxrb (In-Memory)` | 4.235 s | 449.2 MB | 22.0 | ~1.8x faster | 45.5% reduced |
+| | `xlsxrb (Streaming)` | 2.341 s | 117.1 MB | 30.0 | ~3.3x faster | **85.8% reduced** |
 
 ### 6. WriteXLSX Migration: 1,000,000 cells (100,000 rows × 10 cols)
 
-Official `write_xlsx` is a pure Ruby Excel writer ported from Perl's `Excel::Writer::XLSX`. `xlsxrb-adapters (WriteXLSX)` provides 100% drop-in compatibility for existing `write_xlsx` workflows while cutting GC cycles by up to **~48%**. For maximum performance in batch pipelines, native `xlsxrb` streaming generation yields **~2.4x faster execution** with **~66% lower memory footprint**:
+Official `write_xlsx` is a pure Ruby Excel writer ported from Perl's `Excel::Writer::XLSX`. `xlsxrb-adapters (WriteXLSX)` provides 100% drop-in compatibility for existing `write_xlsx` workflows while running **~1.2x faster** and cutting GC cycles by **~46.2%**. For maximum performance in batch pipelines, native `xlsxrb` streaming generation yields **~7.2x faster execution** with **~57.9% lower memory footprint**:
 
 | Operation | Library / Mode | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. write_xlsx Speed | vs. write_xlsx Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Write** | `write_xlsx` (1.15.1) | 5.103 s | 201.2 MB | 29.0 | 1.0x (baseline) | 100% (baseline) |
-| | **`xlsxrb-adapters (WriteXLSX)`** | **7.695 s** | **706.7 MB** | **15.0** | **~0.7x (48.3% fewer GCs)** | +251.2% (builder DOM) |
-| | `xlsxrb (In-Memory)` | 2.982 s | 355.3 MB | 11.0 | ~1.7x faster | +76.6% |
-| | `xlsxrb (Streaming)` | 2.172 s | 67.9 MB | 29.0 | **~2.4x faster** | **66.3% reduced** |
+| **Write** | `write_xlsx` (1.15.7) | 4.771 s | 202.9 MB | 26.0 | 1.0x (baseline) | 100% (baseline) |
+| | **`xlsxrb-adapters (WriteXLSX)`** | **4.124 s** | **713.1 MB** | **14.0** | **~1.2x faster (46.2% fewer GCs)** | +251.5% (builder DOM) |
+| | `xlsxrb (In-Memory)` | 2.964 s | 394.8 MB | 11.0 | ~1.6x faster | +94.6% |
+| | `xlsxrb (Streaming)` | 0.666 s | 85.4 MB | 9.0 | **~7.2x faster** | **57.9% reduced** |
 
 Detailed scaling analysis across 10,000, 100,000, and 1,000,000 cells is documented in [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
@@ -1083,21 +1083,21 @@ Official `xlsxtream` is a streaming XLSX writer using inline strings (`t="inline
 
 | Operation | Library / Mode | Time (Median) | Peak Memory (VmHWM) | GC Count |
 | :--- | :--- | :--- | :--- | :--- |
-| **Write** | `xlsxtream` (3.1.0) | 0.016 s | 24.3 MB | 2.0 |
-| | **`xlsxrb-adapters (Xlsxtream)`** | **0.017 s** | **50.1 MB** | **0.0** |
-| | `xlsxrb (In-Memory)` | 0.026 s | 50.5 MB | 0.0 |
-| | `xlsxrb (Streaming)` | 0.012 s | 47.9 MB | 0.0 |
+| **Write** | `xlsxtream` (3.1.0) | 0.015 s | 24.2 MB | 2.0 |
+| | **`xlsxrb-adapters (Xlsxtream)`** | **0.011 s** | **58.2 MB** | **0.0** |
+| | `xlsxrb (In-Memory)` | 0.030 s | 59.4 MB | 0.0 |
+| | `xlsxrb (Streaming)` | 0.011 s | 58.5 MB | 0.0 |
 
 ### 8. SimpleXlsxReader Migration: 100,000 cells (10,000 rows × 10 cols)
 
-Official `simple_xlsx_reader` is a streaming reader for parsing XLSX spreadsheets into arrays or hashes. `xlsxrb-adapters (SimpleXlsxReader)` provides 100% drop-in API compatibility for existing `simple_xlsx_reader` workflows while running **~1.16x faster** and reducing GC churn by **~72.0%**:
+Official `simple_xlsx_reader` is a streaming reader for parsing XLSX spreadsheets into arrays or hashes. `xlsxrb-adapters (SimpleXlsxReader)` provides 100% drop-in API compatibility for existing `simple_xlsx_reader` workflows while running **~1.08x faster** and reducing GC churn by **~89.2%**:
 
 | Operation | Library / Mode | Time (Median) | Peak Memory (VmHWM) | GC Count | vs. simple_xlsx_reader Speed | vs. simple_xlsx_reader GC Count |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Read** | `simple_xlsx_reader` (5.1.0) | 0.447 s | 32.9 MB | 143.0 | 1.0x (baseline) | 100% (baseline) |
-| | **`xlsxrb-adapters (SimpleXlsxReader)`** | **0.385 s** | **59.0 MB** | **40.0** | **~1.16x faster** | **72.0% reduced** |
-| | `xlsxrb (In-Memory)` | 0.334 s | 99.7 MB | 5.0 | ~1.34x faster | 96.5% reduced |
-| | `xlsxrb (Streaming)` | 0.242 s | 69.5 MB | 8.0 | ~1.85x faster | 94.4% reduced |
+| **Read** | `simple_xlsx_reader` (5.1.0) | 0.420 s | 30.6 MB | 176.0 | 1.0x (baseline) | 100% (baseline) |
+| | **`xlsxrb-adapters (SimpleXlsxReader)`** | **0.389 s** | **74.3 MB** | **19.0** | **~1.08x faster** | **89.2% reduced** |
+| | `xlsxrb (In-Memory)` | 0.398 s | 116.3 MB | 6.0 | ~1.06x faster | 96.6% reduced |
+| | `xlsxrb (Streaming)` | 0.239 s | 84.5 MB | 5.0 | ~1.76x faster | 97.2% reduced |
 
 ## Development & Dev Container
 

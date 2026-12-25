@@ -10,8 +10,8 @@ class XlsxrbAdaptersRubyXLStylesTest < Test::Unit::TestCase
   end
 
   def test_cell_fill_and_validation
-    assert_raise(RuntimeError) { @cell.change_fill("G") }
-    assert_raise(RuntimeError) { @cell.change_fill("#0f0f0f") }
+    assert_raise(ArgumentError) { @cell.change_fill("G") }
+    assert_raise(ArgumentError) { @cell.change_fill("#0f0f0f") }
 
     @cell.change_fill("0f0f0f")
     assert_equal "0f0f0f", @cell.fill_color
@@ -24,12 +24,12 @@ class XlsxrbAdaptersRubyXLStylesTest < Test::Unit::TestCase
     @cell.change_font_size(24)
     assert_equal 24, @cell.font_size
 
-    assert_raise(RuntimeError) { @cell.change_font_size("30") }
+    assert_raise(ArgumentError) { @cell.change_font_size("30") }
   end
 
   def test_cell_font_color_and_validation
-    assert_raise(RuntimeError) { @cell.change_font_color("invalid") }
-    assert_raise(RuntimeError) { @cell.change_font_color("#123456") }
+    assert_raise(ArgumentError) { @cell.change_font_color("invalid") }
+    assert_raise(ArgumentError) { @cell.change_font_color("#123456") }
 
     @cell.change_font_color("FF0000")
     assert_equal "FF0000", @cell.font_color
