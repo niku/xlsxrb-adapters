@@ -17,6 +17,7 @@ Until 1.0.0, the major and minor version numbers track `xlsxrb`; patch versions 
 - A date in a cell without a date format is still written as its serial number, as `rubyXL`, `caxlsx`, and `fast_excel` do; `xlsxrb` `0.4.0` gives such a cell a date format.
 - `RubyXL` still returns the text rotation and the `_xlfn.` prefix of newer functions as they are in the file, as `rubyXL` does.
 - Objects returned by `#to_xlsxrb` and `Chart#to_chart_options` have the `xlsxrb` `0.4.0` names.
+- Run the tests on Ruby 4.1 as well, and move the Dev Container to it. `Gemfile.lock` has `nokogiri` `1.20.0`, whose precompiled gems support Ruby 4.1.
 
 ### Fixed
 - `Caxlsx`: write the cell references of chart series, the direction of bar charts, the columns and style flags of tables, and the targets of hyperlinks. Accept `caxlsx` option names and `ColorScale`, `DataBar`, and `IconSet` objects in `StreamingWorksheet#add_conditional_formatting`.
