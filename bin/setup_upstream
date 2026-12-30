@@ -5,6 +5,8 @@ set -euo pipefail
 # bin/setup_upstream
 # Clones official upstream repositories into vendor/upstream (or $XLSXRB_UPSTREAM_DIR)
 # to run upstream test suites against xlsxrb adapters in CI and local environments.
+# Each repository is checked out at the commit in REVISIONS. Update the commit together with the
+# adapter that has to pass its tests.
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,18 +27,34 @@ declare -A REPOS=(
   ["xsv"]="https://github.com/martijn/xsv.git"
 )
 
+declare -A REVISIONS=(
+  ["caxlsx"]="4c8eb25615fbac05a07c347cb2733d88641a0cd3"
+  ["creek"]="39bffae1cb8d2cf803614a999c488d0a110edb45"
+  ["fast_excel"]="dc2b5e56e28a26e5f601fde98233a0241a4c4ebd"
+  ["roo"]="f3e67741f5f13422e9231a9923579ff0067bdfd1"
+  ["rubyXL"]="ca67ed6fd22dbace6167374512c335238c27468f"
+  ["simple_xlsx_reader"]="22d783c88a7531ad8016a4420082535c3a062655"
+  ["write_xlsx"]="2c22a0ee41ad60c64d0443bffbe8cf13c185b382"
+  ["xlsxtream"]="62e4836306754fd026014dd1a95122886c2c61e3"
+  ["xsv"]="33e79d58c1992ab2045a45906e857413bef4efa3"
+)
+
 echo "=== Setting up 9 upstream repositories in ${TARGET_DIR} ==="
 
 for name in "${!REPOS[@]}"; do
   url="${REPOS[$name]}"
+  revision="${REVISIONS[$name]}"
   dest="${TARGET_DIR}/${name}"
 
-  if [ -d "${dest}/.git" ]; then
-    echo "✓ ${name} already exists at ${dest}"
-  else
-    echo "⬇ Cloning ${name} from ${url}..."
-    git clone --depth 1 "${url}" "${dest}"
+  if [ -d "${dest}/.git" ] && [ "$(git -C "${dest}" rev-parse HEAD)" = "${revision}" ]; then
+    echo "✓ ${name} already exists at ${dest} (${revision:0:7})"
+    continue
   fi
+
+  echo "⬇ Fetching ${name} ${revision:0:7} from ${url}..."
+  [ -d "${dest}/.git" ] || git init --quiet "${dest}"
+  git -C "${dest}" fetch --quiet --depth 1 "${url}" "${revision}"
+  git -C "${dest}" checkout --quiet --detach FETCH_HEAD
 done
 
 echo "=== All 9 upstream repositories are ready in ${TARGET_DIR}! ==="

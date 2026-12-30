@@ -50,10 +50,6 @@ jobs:
         working-directory: xlsxrb-adapters
         run: bundle exec rake typecheck
 
-      - name: Run Tests
-        working-directory: xlsxrb-adapters
-        run: bundle exec rake test
-
       - name: Cache upstream repositories
         uses: actions/cache@v4
         with:
@@ -65,6 +61,10 @@ jobs:
       - name: Setup upstream repositories
         working-directory: xlsxrb-adapters
         run: bin/setup_upstream
+
+      - name: Run Tests
+        working-directory: xlsxrb-adapters
+        run: bundle exec rake test
 
       - name: Run Upstream Compatibility Tests
         working-directory: xlsxrb-adapters
