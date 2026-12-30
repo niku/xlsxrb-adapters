@@ -10,6 +10,7 @@ require_relative "colors"
 require_relative "utility"
 require_relative "format"
 require_relative "chart"
+require_relative "../split_pane_units"
 
 module Xlsxrb
   module Adapters
@@ -28,10 +29,10 @@ module Xlsxrb
 
         # Conditional format keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
         XLSXRB_CONDITIONAL_FORMAT_KEYS = %i[
-          sqref columns rows except_rows type operator formula formulas priority dxf dxf_id format_id
+          sqref columns rows except_rows type operator formulas priority dxf differential_format_id
           font fill fill_color font_color bold italic underline font_name font_size stop_if_true
-          above_average equal_average std_dev rank percent bottom text time_period
-          color_scale colors data_bar color icon_set icon_style pivot
+          above_average equal_average standard_deviation rank percent bottom text time_period
+          color_scale data_bar icon_set pivot
         ].freeze #: Array[Symbol]
 
         # Maps write_xlsx icon set names to canonical xlsxrb Symbols.
@@ -745,6 +746,7 @@ module Xlsxrb
           tbl[:range] = xl_range(r1, r2, c1, c2)
           tbl[:name] ||= "Table#{@tables.size + 1}"
           @tables << tbl
+          write_table_headers(tbl, r1, c1, c2) unless [0, false].include?(tbl[:header_row])
           tbl
         end
 
@@ -1161,7 +1163,7 @@ module Xlsxrb
           page_setup_data = @page_setup.compact.except(:fit_to_page) unless @page_setup.empty?
           header_footer_data = @header_footer.compact unless @header_footer.empty?
           print_options_data = @print_options.compact unless @print_options.empty?
-          tables_data = @tables unless @tables.empty?
+          tables_data = @tables.map { |table| table_for_xlsxrb(table) } unless @tables.empty?
 
           hl_hash = {}
           @hyperlinks.each do |h|
@@ -1231,8 +1233,8 @@ module Xlsxrb
             if type == 2
               split_pane_data = {
                 state: :split,
-                x_split: c,
-                y_split: r,
+                x_split: SplitPaneUnits.horizontal_points(c),
+                y_split: SplitPaneUnits.vertical_points(r),
                 top_left_cell: @top_left_cell
               }.compact
             else
@@ -1270,7 +1272,7 @@ module Xlsxrb
           ignored_errors_data = if @ignore_errors && !@ignore_errors.empty?
                                   key_mapping = {
                                     number_stored_as_text: :number_stored_as_text,
-                                    eval_error: :eval_error,
+                                    eval_error: :evaluation_error,
                                     formula_differs: :formula,
                                     formula: :formula,
                                     formula_range: :formula_range,
@@ -1541,10 +1543,80 @@ module Xlsxrb
           return nil unless @background_image
 
           {
-            path: @background_image,
+            filename: File.basename(@background_image),
             data: File.binread(@background_image),
             extension: File.extname(@background_image).delete_prefix(".").downcase
           }
+        end
+
+        # Excel repairs a file whose header cells differ from the column names of the table.
+        #
+        #: (Hash[Symbol, untyped] table, Integer row, Integer first_col, Integer last_col) -> void
+        def write_table_headers(table, row, first_col, last_col)
+          (first_col..last_col).each_with_index do |col, idx|
+            option = table[:columns]&.[](idx)
+            header = option.is_a?(Hash) ? option[:header] : option
+            header ||= "Column#{idx + 1}" if @rows.dig(row, col)&.value.nil?
+            write_string(row, col, header.to_s) if header
+          end
+        end
+
+        # Builds the xlsxrb table attributes from the options given to #add_table.
+        #
+        # @param table [Hash]
+        # @return [Hash]
+        #: (Hash[Symbol, untyped] table) -> Hash[Symbol, untyped]
+        def table_for_xlsxrb(table)
+          off = [0, false]
+          header_row = !off.include?(table[:header_row])
+          {
+            ref: table[:range],
+            name: table[:name],
+            display_name: table[:name],
+            columns: table_columns_for_xlsxrb(table, header_row),
+            header_row_count: header_row ? nil : 0,
+            totals_row_count: [nil, *off].include?(table[:total_row]) ? nil : 1,
+            auto_filter: header_row && !off.include?(table[:autofilter]),
+            style_info: {
+              name: (table[:style] || "TableStyleMedium9").to_s.delete(" "),
+              show_first_column: [1, true].include?(table[:first_column]),
+              show_last_column: [1, true].include?(table[:last_column]),
+              show_row_stripes: !off.include?(table[:banded_rows]),
+              show_column_stripes: [1, true].include?(table[:banded_columns])
+            }
+          }.compact
+        end
+
+        # @param table [Hash]
+        # @param header_row [Boolean]
+        # @return [Array<Hash>]
+        #: (Hash[Symbol, untyped] table, bool header_row) -> Array[Hash[Symbol, untyped]]
+        def table_columns_for_xlsxrb(table, header_row)
+          first, last = table[:range].split(":").map { |ref| xl_cell_to_rowcol(ref) }
+          (first[1]..last[1]).each_with_index.map do |col, idx|
+            option = table[:columns]&.[](idx)
+            option = { header: option } unless option.nil? || option.is_a?(Hash)
+            option ||= {}
+            header_cell = @rows.dig(first[0], col)&.value if header_row
+            total_function = option[:total_function].to_s.delete("_ ").downcase
+            total_function = { "" => nil, "countnums" => "countNums", "stddev" => "stdDev" }.fetch(total_function, total_function)
+            {
+              name: (header_cell || option[:header] || "Column#{idx + 1}").to_s,
+              totals_row_label: option[:total_string],
+              totals_row_function: total_function,
+              calculated_column_formula: option[:formula]&.to_s&.delete_prefix("=")
+            }.compact
+          end
+        end
+
+        # @param opts [Hash]
+        # @param defaults [Hash{Symbol => String}] Default color of each option.
+        # @return [Array<String>]
+        #: (Hash[Symbol, untyped] opts, **String defaults) -> Array[String]
+        def color_scale_colors(opts, **defaults)
+          return opts[:colors].map { |color| Colors.to_hex(color) || color } if opts[:colors]
+
+          defaults.map { |key, default| Colors.to_hex(opts[key]) || opts[key] || default }
         end
 
         def normalize_cell_args(row, col, value, format)
@@ -1726,20 +1798,26 @@ module Xlsxrb
                 cf[:above_average] = true
               end
               cf[:equal_average] = true if crit.include?("equal")
-              cf[:std_dev] = ::Regexp.last_match(1).to_i if crit =~ /(\d+)\s*std\s*dev/
+              cf[:standard_deviation] = ::Regexp.last_match(1).to_i if crit =~ /(\d+)\s*std\s*dev/
             when "blanks" then cf[:type] = :contains_blanks
             when "no_blanks" then cf[:type] = :not_contains_blanks
             when "errors" then cf[:type] = :contains_errors
             when "no_errors" then cf[:type] = :not_contains_errors
             when "2_color_scale"
               cf[:type] = :color_scale
-              cf[:colors] = [opts[:min_color], opts[:max_color]].compact
+              cf[:color_scale] = { colors: color_scale_colors(opts, min_color: "FF7128", max_color: "FFEF9C") }
             when "3_color_scale"
               cf[:type] = :color_scale
-              cf[:colors] = [opts[:min_color], opts[:mid_color], opts[:max_color]].compact
+              cf[:color_scale] = {
+                thresholds: [{ type: :min }, { type: :percentile, value: 50 }, { type: :max }],
+                colors: color_scale_colors(opts, min_color: "F8696B", mid_color: "FFEB84", max_color: "63BE7B")
+              }
             when "icon_set"
               cf[:type] = :icon_set
-              cf[:icon_style] = normalize_icon_style(opts[:icon_style])
+              cf[:icon_set] = { icon_style: normalize_icon_style(opts[:icon_style]) }.compact
+            when "data_bar"
+              cf[:type] = :data_bar
+              cf[:data_bar] ||= { color: Colors.to_hex(opts[:bar_color] || opts[:color]) || "638EC6" }
             else
               cf[:type] = normalize_ooxml_enum(opts[:type])
             end
@@ -1767,9 +1845,8 @@ module Xlsxrb
             cf[:operator] = op_map[op_key] || normalize_ooxml_enum(opts[:criteria])
           end
 
-          cf[:formula] ||= opts[:value].to_s if opts[:value]
-          cf[:formula] ||= opts[:minimum].to_s if opts[:minimum]
-          cf[:formula2] ||= opts[:maximum].to_s if opts[:maximum]
+          first_formula = opts[:formula] || opts[:value] || opts[:minimum]
+          cf[:formulas] ||= [first_formula, opts[:formula2] || opts[:maximum]].compact.map(&:to_s) if first_formula
 
           fmt = opts[:format]
           if fmt
@@ -1782,8 +1859,6 @@ module Xlsxrb
             cf[:underline] = true if fmt.underline?
             cf[:font_size] = fmt.size if fmt.size
           end
-
-          cf[:formulas] = [cf.delete(:formula), cf.delete(:formula2)].compact if cf.key?(:formula2)
 
           cf.slice(*XLSXRB_CONDITIONAL_FORMAT_KEYS)
         end

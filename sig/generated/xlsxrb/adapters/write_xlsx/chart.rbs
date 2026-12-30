@@ -3,25 +3,6 @@
 module Xlsxrb
   module Adapters
     module Writexlsx
-      # Legend value that preserves string equality while supporting Hash #dig for xlsxrb
-      class LegendValue < String
-        # @param position [String]
-        # @param options [Hash{Symbol => untyped}]
-        # : (?String position, ?Hash[Symbol, untyped] options) -> void
-        def initialize: (?String position, ?Hash[Symbol, untyped] options) -> void
-
-        # @param key [Symbol, String]
-        # @param rest [Array<untyped>]
-        # @return [untyped]
-        # : (Symbol | String key, *untyped rest) -> untyped
-        def dig: (Symbol | String key, *untyped rest) -> untyped
-
-        # @param key [Symbol, String]
-        # @return [untyped]
-        # : (Symbol | String key) -> untyped
-        def []: (Symbol | String key) -> untyped
-      end
-
       # Represents a chart object in WriteXLSX
       class Chart
         include Utility::CellReference
@@ -218,6 +199,34 @@ module Xlsxrb
         def self.factory: (untyped type, ?untyped subtype) -> Chart
 
         private
+
+        LEGEND_POSITIONS: untyped
+
+        # Maps write_xlsx dash types to canonical xlsxrb Symbols; the other names are the same.
+        DASH_TYPES: untyped
+
+        # @return [Hash, false, nil] Legend attributes, false for a chart without a legend, or nil for the default one.
+        # : () -> (Hash[Symbol, untyped] | false | nil)
+        def legend_for_xlsxrb: () -> (Hash[Symbol, untyped] | false | nil)
+
+        # @param series [Hash] Series options stored by #add_series.
+        # @param type [Symbol, nil] Type of the series in a combined chart.
+        # @return [Hash]
+        # : (Hash[Symbol, untyped] series, ?type: Symbol?) -> Hash[Symbol, untyped]
+        def series_for_xlsxrb: (Hash[Symbol, untyped] series, ?type: Symbol?) -> Hash[Symbol, untyped]
+
+        # : (untyped reference) -> untyped
+        def reference_for_xlsxrb: (untyped reference) -> untyped
+
+        # @param line [Hash, nil]
+        # @return [Hash, nil]
+        # : (Hash[Symbol, untyped]? line) -> Hash[Symbol, untyped]?
+        def line_for_xlsxrb: (Hash[Symbol, untyped]? line) -> Hash[Symbol, untyped]?
+
+        # @param fill [Hash, nil]
+        # @return [Hash, nil]
+        # : (Hash[Symbol, untyped]? fill) -> Hash[Symbol, untyped]?
+        def fill_for_xlsxrb: (Hash[Symbol, untyped]? fill) -> Hash[Symbol, untyped]?
 
         # : (untyped data) -> untyped
         def aref_to_formula: (untyped data) -> untyped

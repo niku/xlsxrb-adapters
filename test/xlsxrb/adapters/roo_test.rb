@@ -468,6 +468,21 @@ class XlsxrbAdaptersRooTest < Test::Unit::TestCase
         end
       end
 
+      # Like Roo, the adapter reads the comment that Excel keeps for applications without threads.
+      official = ::Roo::Excelx.new(path)
+      doc = Xlsxrb::Adapters::Roo::Excelx.new(path)
+      assert_equal official.comment(1, 1), doc.comment(1, 1)
+      assert_include doc.comment(1, 1), "Threaded note for Roo"
+      doc.close
+      official.close
+
+      # A file that has the thread only
+      Zip::File.open(path) do |zip|
+        rels = "xl/worksheets/_rels/sheet1.xml.rels"
+        xml = zip.read(rels).gsub(%r{<Relationship [^>]*/relationships/comments"[^>]*/>}, "")
+        zip.get_output_stream(rels) { |io| io.write(xml) }
+      end
+
       doc = Xlsxrb::Adapters::Roo::Excelx.new(path)
       assert_equal "Threaded note for Roo", doc.comment(1, 1)
       assert_equal "Threaded note for Roo", doc.comment(1, "A")

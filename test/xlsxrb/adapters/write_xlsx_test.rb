@@ -170,15 +170,15 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     chart.set_style(10)
 
     opts = chart.to_chart_options
-    assert_equal :col, opts[:type]
+    assert_equal :column, opts[:type]
     assert_equal "My Chart", opts[:title]
-    assert_equal "Categories", opts[:cat_axis_title]
-    assert_equal "Values", opts[:val_axis_title]
-    assert_equal "bottom", opts[:legend]
+    assert_equal({ title: "Categories" }, opts[:category_axis])
+    assert_equal({ title: "Values" }, opts[:value_axis])
+    assert_equal({ position: :bottom }, opts[:legend])
     assert_equal 10, opts[:style]
     assert_equal 1, opts[:series].size
-    assert_equal "=Sheet1!$A$2:$A$5", opts[:series].first[:categories]
-    assert_equal "=Sheet1!$B$2:$B$5", opts[:series].first[:values]
+    assert_equal "Sheet1!$A$2:$A$5", opts[:series].first[:categories]
+    assert_equal "Sheet1!$B$2:$B$5", opts[:series].first[:values]
 
     # Other subclasses
     assert_instance_of Xlsxrb::Adapters::WriteXLSX::Chart::Area, wb.add_chart(type: :area)
@@ -253,7 +253,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     # Verify dimensions
     dim = ws.dimension
     assert_equal 0, dim[:row_min]
-    assert_equal 4, dim[:row_max]
+    assert_equal 7, dim[:row_max] # The header row of the table
     assert_equal 0, dim[:col_min]
     assert_equal 4, dim[:col_max]
 
@@ -445,7 +445,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     ws.write_url(0, 0, "https://github.com", nil, "GitHub", "Visit repository")
 
     xlsxrb_ws = ws.to_xlsxrb
-    hl = xlsxrb_ws.hyperlinks["A1"]
+    hl = xlsxrb_ws.hyperlink("A1")
     assert_equal "https://github.com", hl.to_h[:url]
     assert_equal "GitHub", hl.to_h[:display]
     assert_equal "Visit repository", hl.to_h[:tooltip]
@@ -526,8 +526,8 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     chart.set_chartarea(color: "red")
 
     opts = chart.to_chart_options
-    assert_equal "=Ext!$A$2:$A$5", opts[:series].first[:categories]
-    assert_equal "=Ext!$B$2:$B$5", opts[:series].first[:values]
+    assert_equal "Ext!$A$2:$A$5", opts[:series].first[:categories]
+    assert_equal "Ext!$B$2:$B$5", opts[:series].first[:values]
   end
 
   def test_public_api_signatures_and_defaults
@@ -591,7 +591,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       reread = Xlsxrb.load(path)
       sheet = reread.sheets.first
       assert_equal true, sheet.sheet_view.to_h[:tab_selected]
-      assert_equal({ active_cell: "B2", sqref: "B2:D5" }, sheet.selection.to_h)
+      assert_equal({ active_cell: "B2", sqref: "B2:D5" }, sheet.selections.first.to_h)
     end
   end
 
@@ -666,7 +666,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       assert_equal true, num_rule.to_h[:number_stored_as_text]
       eval_rule = sheet.ignored_errors.find { |r| r.to_h[:sqref] == "D1:D5" }
       assert_not_nil eval_rule
-      assert_equal true, eval_rule.to_h[:eval_error]
+      assert_equal true, eval_rule.to_h[:evaluation_error]
     end
   end
 
@@ -758,8 +758,8 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       dv = sheet.data_validations.first
       assert_equal :list, dv.to_h[:type]
       assert_equal '"Alpha,Beta,Gamma"', dv.to_h[:formula1]
-      assert_equal "Line 1_x000a_Line 2", dv.to_h[:prompt]
-      assert_equal "Invalid_x000a_Value", dv.to_h[:error]
+      assert_equal "Line 1\nLine 2", dv.to_h[:prompt]
+      assert_equal "Invalid\nValue", dv.to_h[:error]
       assert_equal true, dv.to_h[:show_input_message]
       assert_equal true, dv.to_h[:show_error_message]
     end
@@ -886,7 +886,7 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     opts = chart1.to_chart_options
     assert_equal 2, opts[:series].size
     assert_equal true, opts[:series][1][:secondary_axis]
-    assert_equal "Secondary Y Axis", opts.dig(:secondary_value_axis, :name)
+    assert_equal "Secondary Y Axis", opts.dig(:secondary_value_axis, :title)
   end
 
   def test_outline_settings_and_row_column_grouping
@@ -914,8 +914,8 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       reread = Xlsxrb.load(path)
       sheet = reread.sheet(0)
 
-      assert_equal false, sheet.sheet_properties.to_h.dig(:outline_properties, :summary_below)
-      assert_equal false, sheet.sheet_properties.to_h.dig(:outline_properties, :summary_right)
+      assert_equal false, sheet.sheet_properties.to_h[:summary_below]
+      assert_equal false, sheet.sheet_properties.to_h[:summary_right]
       assert_equal 1, sheet.rows[0].outline_level
       assert_equal false, sheet.rows[0].collapsed?
       assert_equal 1, sheet.rows[1].outline_level
@@ -953,5 +953,78 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
       assert_includes types, :color_scale
       assert_includes types, :icon_set
     end
+  end
+
+  def test_tables_have_the_names_of_their_header_cells
+    with_tempfile do |path|
+      wb = Xlsxrb::Adapters::WriteXLSX.new(path)
+      ws = wb.add_worksheet("T")
+      ws.add_table("A1:C4", name: "Sales", style: "Table Style Light 11", total_row: 1, banded_rows: 0, first_column: 1,
+                            columns: [{ header: "Region", total_string: "Total" }, { header: "Amount", total_function: "sum" }])
+      ws.add_table("E1:F3", header_row: 0, autofilter: 0)
+      wb.close
+
+      sheet = Xlsxrb.load(path).sheet(0)
+      table, headless = sheet.tables
+      assert_equal %w[Region Amount Column3], table.columns.map(&:name)
+      assert_equal %w[Region Amount Column3], sheet.rows[0].cells.first(3).map(&:value)
+      assert_equal 1, table.totals_row_count
+      assert_equal "TableStyleLight11", table.style_info.name
+      assert_equal true, table.style_info.to_h[:show_first_column]
+      assert_equal false, table.style_info.to_h[:show_row_stripes]
+      assert_equal 0, headless.header_row_count
+      assert_nil headless.auto_filter
+    end
+  end
+
+  def test_split_panes_match_write_xlsx
+    with_tempfile do |path|
+      panes = [::WriteXLSX, Xlsxrb::Adapters::WriteXLSX].map do |klass|
+        wb = klass.new(path)
+        wb.add_worksheet("P").split_panes(15, 8.43)
+        wb.close
+        Zip::File.open(path) { |zip| zip.read("xl/worksheets/sheet1.xml")[/<pane [^>]*>/].scan(/([xy]Split)="([^"]+)"/).to_h }
+      end
+      assert_equal({ "xSplit" => "1350", "ySplit" => "600" }, panes[0])
+      assert_equal panes[0], panes[1]
+    end
+  end
+
+  def test_scales_bars_and_icons_of_conditional_formats
+    with_tempfile do |path|
+      wb = Xlsxrb::Adapters::WriteXLSX.new(path)
+      ws = wb.add_worksheet("CF")
+      ws.conditional_formatting("A1:A9", type: "2_color_scale")
+      ws.conditional_formatting("B1:B9", type: "3_color_scale", min_color: "red", mid_color: "yellow", max_color: "green")
+      ws.conditional_formatting("C1:C9", type: "data_bar", bar_color: "red")
+      ws.conditional_formatting("D1:D9", type: "icon_set", icon_style: "3_arrows")
+      ws.conditional_formatting("E1:E9", type: "cell", criteria: "between", minimum: 1, maximum: 5)
+      wb.close
+
+      two, three, bar, icons, between = Xlsxrb.load(path).sheet(0).conditional_formats.map(&:to_h)
+      assert_equal(%w[FFFF7128 FFFFEF9C], two.dig(:color_scale, :colors).map { |c| c.to_h[:rgb] || c })
+      assert_equal(%i[min percentile max], three.dig(:color_scale, :thresholds).map { |t| t.to_h[:type] })
+      assert_equal :data_bar, bar[:type]
+      assert_equal :three_arrows, icons.dig(:icon_set, :icon_style)
+      assert_equal %w[1 5], between[:formulas]
+    end
+  end
+
+  def test_chart_legend_line_and_fill
+    wb = Xlsxrb::Adapters::WriteXLSX.new
+    chart = wb.add_chart(type: "bar")
+    chart.add_series(values: "=S!$A$1:$A$3", line: { color: "red", width: 2, dash_type: "long_dash" }, fill: { color: "blue" })
+    assert_nil chart.to_chart_options[:legend]
+
+    chart.set_legend(position: "overlay_right")
+    opts = chart.to_chart_options
+    assert_equal :bar, opts[:type]
+    assert_equal({ position: :right, overlay: true }, opts[:legend])
+    assert_equal :large_dash, opts[:series][0][:line][:dash]
+    assert_equal %i[color], opts[:series][0][:fill].keys
+
+    chart.set_legend(position: "none")
+    assert_equal false, chart.to_chart_options[:legend]
+    assert_nothing_raised { Xlsxrb::Elements::Chart.new(**chart.to_chart_options) }
   end
 end

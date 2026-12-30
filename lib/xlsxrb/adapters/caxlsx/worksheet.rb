@@ -1282,8 +1282,8 @@ module Xlsxrb
             if pane
               if %w[split frozenSplit].include?(pane.state)
                 split_pane_data = {
-                  x_split: pane.x_split,
-                  y_split: pane.y_split,
+                  x_split: pane.x_split && (pane.x_split / 20.0),
+                  y_split: pane.y_split && (pane.y_split / 20.0),
                   top_left_cell: pane.top_left_cell,
                   active_pane: pane.active_pane,
                   state: pane.state
@@ -1311,57 +1311,7 @@ module Xlsxrb
           end
 
           cf_data = if @conditional_formattings && !@conditional_formattings.empty?
-                      @conditional_formattings.flat_map do |cf|
-                        sqref = cf.sqref
-                        cf.rules.map do |rule|
-                          h = {
-                            sqref: sqref,
-                            type: rule.type,
-                            operator: rule.operator,
-                            formulas: rule.formula ? Array(rule.formula) : nil,
-                            dxf_id: rule.dxfId,
-                            priority: rule.priority,
-                            stop_if_true: rule.stopIfTrue,
-                            above_average: rule.aboveAverage,
-                            percent: rule.percent,
-                            bottom: rule.bottom,
-                            text: rule.text,
-                            time_period: rule.timePeriod,
-                            rank: rule.rank,
-                            std_dev: rule.stdDev,
-                            equal_average: rule.equalAverage
-                          }
-                          if rule.instance_variable_get(:@color_scale) && rule.color_scale
-                            cs = rule.color_scale
-                            cs_cfvos = cs.value_objects.map { |c| { type: c.type, val: c.val } }
-                            cs_colors = cs.colors.map { |c| c.rgb || "FF000000" }
-                            h[:color_scale] = { cfvo: cs_cfvos, colors: cs_colors }
-                          end
-                          if rule.instance_variable_get(:@data_bar) && rule.data_bar
-                            db = rule.data_bar
-                            db_cfvos = db.value_objects.map { |c| { type: c.type, val: c.val } }
-                            h[:data_bar] = {
-                              min_length: db.min_length,
-                              max_length: db.max_length,
-                              show_value: db.show_value,
-                              cfvo: db_cfvos,
-                              color: db.color&.rgb || "FF5A8DD4"
-                            }
-                          end
-                          if rule.instance_variable_get(:@icon_set) && rule.icon_set
-                            is = rule.icon_set
-                            is_cfvos = is.interpolationPoints.map { |pt| { type: "percent", val: pt } }
-                            h[:icon_set] = {
-                              icon_set: is.iconSet,
-                              percent: is.percent,
-                              reverse: is.reverse,
-                              show_value: is.showValue,
-                              cfvo: is_cfvos
-                            }
-                          end
-                          h.compact
-                        end
-                      end
+                      @conditional_formattings.flat_map { |cf| cf.rules.map { |rule| rule.to_xlsxrb_hash(cf.sqref) } }
                     else
                       []
                     end
@@ -1400,7 +1350,8 @@ module Xlsxrb
 
           sheet_hyperlinks = if @hyperlinks && !@hyperlinks.empty?
                                @hyperlinks.map do |h|
-                                 { ref: h.ref, location: h.location, display: h.display, tooltip: h.tooltip, target: h.target }
+                                 destination = h.target == :external ? :url : :location
+                                 { :ref => h.ref, destination => h.location, :display => h.display, :tooltip => h.tooltip }.compact
                                end
                              else
                                []
@@ -1456,14 +1407,7 @@ module Xlsxrb
                       end
 
           tables_data = if @tables && !@tables.empty?
-                          @tables.map do |tbl|
-                            {
-                              ref: tbl.ref,
-                              name: tbl.name,
-                              display_name: tbl.name.to_s.gsub(/\s/, "_"),
-                              style: tbl.table_style_info&.name
-                            }.compact
-                          end
+                          @tables.map(&:to_xlsxrb_hash)
                         else
                           []
                         end

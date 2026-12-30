@@ -431,6 +431,30 @@ module Xlsxrb
         # : () -> Hash[Symbol, untyped]?
         def background_image_for_xlsxrb: () -> Hash[Symbol, untyped]?
 
+        # Excel repairs a file whose header cells differ from the column names of the table.
+        #
+        # : (Hash[Symbol, untyped] table, Integer row, Integer first_col, Integer last_col) -> void
+        def write_table_headers: (Hash[Symbol, untyped] table, Integer row, Integer first_col, Integer last_col) -> void
+
+        # Builds the xlsxrb table attributes from the options given to #add_table.
+        #
+        # @param table [Hash]
+        # @return [Hash]
+        # : (Hash[Symbol, untyped] table) -> Hash[Symbol, untyped]
+        def table_for_xlsxrb: (Hash[Symbol, untyped] table) -> Hash[Symbol, untyped]
+
+        # @param table [Hash]
+        # @param header_row [Boolean]
+        # @return [Array<Hash>]
+        # : (Hash[Symbol, untyped] table, bool header_row) -> Array[Hash[Symbol, untyped]]
+        def table_columns_for_xlsxrb: (Hash[Symbol, untyped] table, bool header_row) -> Array[Hash[Symbol, untyped]]
+
+        # @param opts [Hash]
+        # @param defaults [Hash{Symbol => String}] Default color of each option.
+        # @return [Array<String>]
+        # : (Hash[Symbol, untyped] opts, **String defaults) -> Array[String]
+        def color_scale_colors: (Hash[Symbol, untyped] opts, **String defaults) -> Array[String]
+
         def normalize_cell_args: (untyped row, untyped col, untyped value, untyped format) -> untyped
 
         def update_dimensions: (untyped row, untyped col) -> untyped

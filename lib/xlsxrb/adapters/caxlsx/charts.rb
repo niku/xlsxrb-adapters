@@ -789,6 +789,9 @@ module Xlsxrb
         # @return [untyped]
         attr_reader :data
 
+        # @return [String, nil] Reference to the source cells, or nil for literal data.
+        attr_reader :f
+
         # @return [Array[Symbol]]
         def self.allowed_tag_names
           %i[yVal val bubbleSize]
@@ -1897,6 +1900,8 @@ module Xlsxrb
             rounded_corners: @rounded_corners
           }
 
+          opts[:bar_direction] = bar_dir == :col ? :column : :bar if respond_to?(:bar_dir)
+
           anchor = @graphic_frame&.anchor
           if anchor
             opts[:from_column] = anchor.from.col if anchor.respond_to?(:from) && anchor.from
@@ -1909,27 +1914,30 @@ module Xlsxrb
             opts[:series] = @series.map do |s|
               s_hash = {}
               s_title = s.respond_to?(:title) ? s.title : nil
-              s_hash[:title] = s_title.is_a?(SeriesTitle) ? s_title.text : s_title.to_s if s_title
+              s_hash[:name] = s_title.cell.is_a?(Cell) ? Caxlsx.cell_range([s_title.cell]) : s_title.text if s_title
               if s.respond_to?(:xData) && s.respond_to?(:yData)
-                s_hash[:categories] = s.xData.is_a?(String) ? s.xData : nil
-                s_hash[:cat_data] = s.xData if s.xData.is_a?(Array)
-                s_hash[:values] = s.yData.is_a?(String) ? s.yData : nil
-                s_hash[:val_data] = s.yData if s.yData.is_a?(Array)
+                s_hash[:categories] = data_source_ref(s.xData)
+                s_hash[:values] = data_source_ref(s.yData)
+                s_hash[:bubble_sizes] = data_source_ref(s.bubbleSize) if s.respond_to?(:bubbleSize)
               else
-                s_labels = s.respond_to?(:labels) ? s.labels : nil
-                s_data = s.respond_to?(:data) ? s.data : nil
-                s_hash[:categories] = s_labels.is_a?(String) ? s_labels : nil
-                s_hash[:cat_data] = s_labels if s_labels.is_a?(Array)
-                s_hash[:values] = s_data.is_a?(String) ? s_data : nil
-                s_hash[:val_data] = s_data if s_data.is_a?(Array)
+                s_hash[:categories] = data_source_ref(s.labels) if s.respond_to?(:labels)
+                s_hash[:values] = data_source_ref(s.data) if s.respond_to?(:data)
               end
-              s_hash
+              s_hash.compact
             end
           end
 
           opts
         end
         alias to_hash to_chart_options
+
+        private
+
+        # xlsxrb refers to the cells of a series and does not write literal data.
+        #: (untyped source) -> String?
+        def data_source_ref(source)
+          source.is_a?(NumDataSource) ? source.f : source
+        end
       end
 
       # Bar chart.

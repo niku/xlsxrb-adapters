@@ -15,31 +15,35 @@ module Xlsxrb
 
         def initialize(attributes = {})
           attrs = attributes.is_a?(Hash) ? attributes : attributes.to_h
-          @sqref = attrs[:sqref] || attrs["sqref"]
-          @type = attrs[:type] || attrs["type"]
-          @operator = attrs[:operator] || attrs["operator"]
-          @formula = attrs[:formula] || attrs["formula"] || attrs[:formulas] || attrs["formulas"]
-          @priority = attrs[:priority] || attrs["priority"]
-          @stop_if_true = attrs[:stop_if_true] || attrs["stop_if_true"]
-          @style_index = attrs[:style_index] || attrs["style_index"]
-          @format_id = attrs[:format_id] || attrs["format_id"] || attrs[:dxf_id] || attrs["dxf_id"]
+          read = lambda do |*names|
+            key = names.flat_map { |name| [name, name.to_s] }.find { |name| !attrs[name].nil? }
+            attrs[key] if key
+          end
+          @sqref = read.call(:sqref)
+          @type = read.call(:type)
+          @operator = read.call(:operator)
+          @formula = read.call(:formula, :formulas)
+          @priority = read.call(:priority)
+          @stop_if_true = read.call(:stop_if_true)
+          @style_index = read.call(:style_index)
+          @format_id = read.call(:format_id, :dxf_id, :differential_format_id)
           @dxf_id = @format_id
-          @rules = attrs[:rules] || attrs["rules"]
-          @above_average = attrs[:above_average] || attrs["above_average"]
-          @bottom = attrs[:bottom] || attrs["bottom"]
-          @equal_average = attrs[:equal_average] || attrs["equal_average"]
-          @percent = attrs[:percent] || attrs["percent"]
-          @rank = attrs[:rank] || attrs["rank"]
-          @std_dev = attrs[:std_dev] || attrs["std_dev"]
-          @text = attrs[:text] || attrs["text"]
-          @time_period = attrs[:time_period] || attrs["time_period"]
-          @color_scale = attrs[:color_scale] || attrs["color_scale"]
-          @data_bar = attrs[:data_bar] || attrs["data_bar"]
-          @icon_set = attrs[:icon_set] || attrs["icon_set"]
-          @dxf = attrs[:dxf] || attrs["dxf"]
+          @rules = read.call(:rules)
+          @above_average = read.call(:above_average)
+          @bottom = read.call(:bottom)
+          @equal_average = read.call(:equal_average)
+          @percent = read.call(:percent)
+          @rank = read.call(:rank)
+          @std_dev = read.call(:std_dev, :standard_deviation)
+          @text = read.call(:text)
+          @time_period = read.call(:time_period)
+          @color_scale = read.call(:color_scale)
+          @data_bar = read.call(:data_bar)
+          @icon_set = read.call(:icon_set)
+          @dxf = read.call(:dxf)
           known_keys = %i[
-            sqref type operator formula formulas priority stop_if_true style_index format_id dxf_id rules
-            above_average bottom equal_average percent rank std_dev text time_period
+            sqref type operator formula formulas priority stop_if_true style_index format_id dxf_id differential_format_id rules
+            above_average bottom equal_average percent rank std_dev standard_deviation text time_period
             color_scale data_bar icon_set dxf
           ]
           @unmapped_attributes = attrs.reject do |k, _|
@@ -103,13 +107,13 @@ module Xlsxrb
             formulas: @formula ? Array(@formula) : nil,
             priority: @priority,
             stop_if_true: @stop_if_true,
-            dxf_id: @dxf_id,
+            differential_format_id: @dxf_id,
             above_average: @above_average,
             bottom: @bottom,
             equal_average: @equal_average,
             percent: @percent,
             rank: @rank,
-            std_dev: @std_dev,
+            standard_deviation: @std_dev,
             text: @text,
             time_period: @time_period,
             color_scale: @color_scale,

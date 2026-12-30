@@ -208,6 +208,9 @@ module Xlsxrb
 
         private
 
+        # : (Date | Time value) -> Numeric
+        def date_serial: (Date | Time value) -> Numeric
+
         def styles: () -> untyped
 
         def string_width: (untyped string, untyped font_size) -> untyped

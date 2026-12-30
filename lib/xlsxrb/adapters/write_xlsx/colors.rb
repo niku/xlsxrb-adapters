@@ -169,8 +169,6 @@ module Xlsxrb
             return core_hex
           end
 
-          return Xlsxrb::StyleBuilder::CSS_COLORS[sym] if defined?(Xlsxrb::StyleBuilder::CSS_COLORS) && Xlsxrb::StyleBuilder::CSS_COLORS[sym]
-
           nil
         end
 

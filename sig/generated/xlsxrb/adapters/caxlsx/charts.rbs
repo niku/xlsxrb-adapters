@@ -496,6 +496,9 @@ module Xlsxrb
         # @return [untyped]
         attr_reader data: untyped
 
+        # @return [String, nil] Reference to the source cells, or nil for literal data.
+        attr_reader f: untyped
+
         # @return [Array[Symbol]]
         def self.allowed_tag_names: () -> untyped
 
@@ -1159,6 +1162,12 @@ module Xlsxrb
         def to_chart_options: () -> Hash[Symbol, untyped]
 
         alias to_hash to_chart_options
+
+        private
+
+        # xlsxrb refers to the cells of a series and does not write literal data.
+        # : (untyped source) -> String?
+        def data_source_ref: (untyped source) -> String?
       end
 
       # Bar chart.

@@ -474,12 +474,12 @@ module Xlsxrb
         end
 
         def compile_styles
-          default_font = { name: "Calibri", sz: 11, family: 2 }
+          default_font = { name: "Calibri", size: 11, family: 2 }
           fonts_list = [default_font]
-          fills_list = [{ pattern: "none" }, { pattern: "gray125" }]
+          fills_list = [{ pattern_type: "none" }, { pattern_type: "gray125" }]
           borders_list = [{}]
           num_fmts_list = []
-          xf_entries_list = [{ num_fmt_id: 0, font_id: 0, fill_id: 0, border_id: 0 }]
+          xf_entries_list = [{ number_format_id: 0, font_id: 0, fill_id: 0, border_id: 0 }]
           style_map = {}
 
           custom_num_fmt_id = 165
@@ -532,7 +532,7 @@ module Xlsxrb
             alignment_hash = compile_alignment(fmt)
 
             xf = {
-              num_fmt_id: num_fmt_id,
+              number_format_id: num_fmt_id,
               font_id: font_id,
               fill_id: fill_id,
               border_id: border_id,
@@ -549,9 +549,8 @@ module Xlsxrb
             fonts: fonts_list,
             fills: fills_list,
             borders: borders_list,
-            num_fmts: num_fmts_list,
-            cell_xfs: xf_entries_list,
-            xf_entries: xf_entries_list
+            number_formats: num_fmts_list,
+            cell_formats: xf_entries_list
           }
 
           [styles_hash, style_map]
@@ -567,7 +566,7 @@ module Xlsxrb
 
           {
             name: fmt.font || "Calibri",
-            sz: sz,
+            size: sz,
             bold: fmt.bold? || nil,
             italic: fmt.italic? || nil,
             underline: u_val,
@@ -587,9 +586,9 @@ module Xlsxrb
           bg = Colors.to_hex(fmt.bg_color)
 
           {
-            pattern: pattern,
-            fg_color: fg || bg,
-            bg_color: bg || fg
+            pattern_type: pattern,
+            foreground_color: fg || bg,
+            background_color: bg || fg
           }.compact
         end
 
@@ -617,7 +616,7 @@ module Xlsxrb
             cache[code]
           else
             new_id = current_custom_id
-            num_fmts_list << { num_fmt_id: new_id, format_code: code }
+            num_fmts_list << { number_format_id: new_id, format_code: code }
             cache[code] = new_id
             new_id
           end

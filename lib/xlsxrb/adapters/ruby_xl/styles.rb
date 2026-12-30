@@ -138,7 +138,7 @@ module Xlsxrb
         # @return [Hash]
         #: () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash
-          h = { name: @name, size: @size, sz: @size }
+          h = { name: @name, size: @size }
           h[:bold] = true if @bold
           h[:italic] = true if @italic
           h[:underline] = @underline if @underline
@@ -196,9 +196,9 @@ module Xlsxrb
         # @return [Hash]
         #: () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash
-          h = { pattern: @pattern_type }
-          h[:fg_color] = @fg_color.rgb if @fg_color&.rgb
-          h[:bg_color] = @bg_color.rgb if @bg_color&.rgb
+          h = { pattern_type: @pattern_type }
+          h[:foreground_color] = @fg_color.rgb if @fg_color&.rgb
+          h[:background_color] = @bg_color.rgb if @bg_color&.rgb
           h
         end
       end
@@ -493,11 +493,11 @@ module Xlsxrb
         #: () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash
           h = {
-            num_fmt_id: @num_fmt_id,
+            number_format_id: @num_fmt_id,
             font_id: @font_id,
             fill_id: @fill_id,
             border_id: @border_id,
-            xf_id: @xf_id
+            cell_style_format_id: @xf_id
           }
           h[:alignment] = @alignment.to_xlsxrb_hash if @alignment
           h
@@ -649,7 +649,7 @@ module Xlsxrb
               rf = style_record_to_h(raw_font)
               Font.new(
                 name: rf[:name] || "Calibri",
-                size: rf[:size] || rf[:sz] || 11,
+                size: rf[:size] || 11,
                 color: rf[:color],
                 bold: rf[:bold],
                 italic: rf[:italic],
@@ -665,9 +665,9 @@ module Xlsxrb
             sheet.fills = raw_fills.map do |raw_fill|
               rf = style_record_to_h(raw_fill)
               Fill.new(
-                pattern_type: (rf[:pattern_type] || rf[:pattern] || "none").to_s,
-                fg_color: rf[:fg_color],
-                bg_color: rf[:bg_color]
+                pattern_type: (rf[:pattern_type] || "none").to_s,
+                fg_color: rf[:foreground_color],
+                bg_color: rf[:background_color]
               )
             end
           end
@@ -692,21 +692,17 @@ module Xlsxrb
           end
 
           # Parse number formats
-          raw_num_fmts = raw_styles.respond_to?(:number_formats) ? raw_styles.number_formats : raw_styles[:num_fmts]
+          raw_num_fmts = raw_styles.respond_to?(:number_formats) ? raw_styles.number_formats : raw_styles[:number_formats]
           if raw_num_fmts.is_a?(Hash)
             raw_num_fmts.each { |id, code| sheet.number_formats << NumberFormat.new(num_fmt_id: id.to_i, format_code: code.to_s) }
           elsif raw_num_fmts.is_a?(Array)
             raw_num_fmts.each do |nf|
-              sheet.number_formats << NumberFormat.new(num_fmt_id: nf[:num_fmt_id].to_i, format_code: nf[:format_code].to_s) if nf.is_a?(Hash)
+              sheet.number_formats << NumberFormat.new(num_fmt_id: nf[:number_format_id].to_i, format_code: nf[:format_code].to_s) if nf.is_a?(Hash)
             end
           end
 
           # Parse cell_xfs
-          raw_xfs = if raw_styles.respond_to?(:cell_xfs)
-                      raw_styles.cell_xfs
-                    else
-                      raw_styles[:cell_xfs] || raw_styles[:xf_entries]
-                    end
+          raw_xfs = raw_styles.respond_to?(:cell_formats) ? raw_styles.cell_formats : raw_styles[:cell_formats]
           if raw_xfs.is_a?(Array) && !raw_xfs.empty?
             sheet.cell_xfs = raw_xfs.map do |raw_xf|
               rx = style_record_to_h(raw_xf)
@@ -719,25 +715,34 @@ module Xlsxrb
                   wrap_text: raw_align[:wrap_text],
                   shrink_to_fit: raw_align[:shrink_to_fit],
                   indent: raw_align[:indent],
-                  text_rotation: raw_align[:text_rotation]
+                  text_rotation: ooxml_text_rotation(raw_align[:text_rotation])
                 )
               end
               XF.new(
-                num_fmt_id: rx[:num_fmt_id].to_i,
+                num_fmt_id: rx[:number_format_id].to_i,
                 font_id: rx[:font_id].to_i,
                 fill_id: rx[:fill_id].to_i,
                 border_id: rx[:border_id].to_i,
-                xf_id: rx[:xf_id].to_i,
+                xf_id: rx[:cell_style_format_id].to_i,
                 alignment: align
               )
             end
           end
 
           # Parse dxfs
-          raw_dxfs = raw_styles.respond_to?(:dxfs) ? raw_styles.dxfs : raw_styles[:dxfs]
+          raw_dxfs = raw_styles.respond_to?(:differential_formats) ? raw_styles.differential_formats : raw_styles[:differential_formats]
           sheet.dxfs = raw_dxfs.dup if raw_dxfs.is_a?(Array)
 
           sheet
+        end
+
+        # Converts an xlsxrb text rotation in degrees (-90..90) into the raw attribute value RubyXL exposes (0..180).
+        #
+        # @param degrees [Integer, nil]
+        # @return [Integer, nil]
+        #: (Integer? degrees) -> Integer?
+        def self.ooxml_text_rotation(degrees)
+          degrees&.negative? ? 90 - degrees : degrees
         end
 
         # Converts an xlsxrb style record (a Hash or an Elements value object) into a Hash.
@@ -755,16 +760,14 @@ module Xlsxrb
         # @return [Hash]
         #: () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash
-          xfs = @cell_xfs.map(&:to_xlsxrb_hash)
           res = {
             fonts: @fonts.map(&:to_xlsxrb_hash),
             fills: @fills.map(&:to_xlsxrb_hash),
             borders: @borders.map(&:to_xlsxrb_hash),
-            num_fmts: @number_formats.map { |nf| { num_fmt_id: nf.num_fmt_id, format_code: nf.format_code } },
-            cell_xfs: xfs,
-            xf_entries: xfs
+            number_formats: @number_formats.map { |nf| { number_format_id: nf.num_fmt_id, format_code: nf.format_code } },
+            cell_formats: @cell_xfs.map(&:to_xlsxrb_hash)
           }
-          res[:dxfs] = @dxfs if @dxfs && !@dxfs.empty?
+          res[:differential_formats] = @dxfs if @dxfs && !@dxfs.empty?
           res
         end
       end

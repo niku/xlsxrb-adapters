@@ -173,7 +173,7 @@ module Xlsxrb
             app_properties: app_props.empty? ? nil : app_props,
             workbook_properties: wb_elements.workbook_properties,
             workbook_view: wb_elements.workbook_view,
-            calc_properties: wb_elements.calc_properties,
+            calculation_properties: wb_elements.calculation_properties,
             date1904: wb_elements.date1904?,
             unmapped_data: wb_elements.unmapped_data
           )

@@ -30,48 +30,41 @@ module Xlsxrb
         def close
           return if @closed
 
-          raise ArgumentError, "Workbook must contain at least one sheet (Excel limitation)" if @strict_excel_mode && @sheets.empty? && @current_sheet.nil?
-
-          flush_current_sheet
-
-          styles_definition = @custom_styles_hash || {
-            fonts: @style_writer.fonts.dup,
-            fills: @style_writer.fills.dup,
-            borders: @style_writer.borders.dup,
-            xf_entries: @style_writer.xf_entries.dup,
-            num_fmts: @style_writer.num_fmts.dup,
-            dxfs: @dxfs || []
-          }
-
-          resolved_names = resolve_defined_names(@defined_names, @sheets)
-
-          wb_writer = Xlsxrb::Ooxml::WorkbookWriter.new(
-            sheets: @sheets,
-            shared_strings: @sst,
-            shared_strings_index: @sst_index,
-            styles: styles_definition,
-            defined_names: resolved_names.empty? ? nil : resolved_names,
-            core_properties: @core_properties.empty? ? nil : @core_properties,
-            app_properties: @app_properties.empty? ? nil : @app_properties,
-            custom_properties: @custom_properties.empty? ? nil : @custom_properties,
-            workbook_protection: @workbook_protection,
-            workbook_properties: @workbook_properties,
-            workbook_view: @workbook_view.empty? ? nil : @workbook_view,
-            calc_properties: @calc_properties.empty? ? nil : @calc_properties
-          )
-          wb_writer.write_package_parts(@zip)
-
-          @zip.close
-          @io.close if @owns_io && !@io.closed?
-          @closed = true
-        ensure
-          cleanup!
+          if @custom_styles_hash
+            flush_current_sheet
+            @style_writer = StyleTable.from_hash(@custom_styles_hash)
+            @differential_formats = @custom_styles_hash[:differential_formats] || []
+          end
+          super
         end
+
+        # Style tables of Caxlsx::Styles under the names that Xlsxrb::StreamWriter#close reads.
+        StyleTable = Struct.new(:fonts, :fills, :borders, :xf_entries, :number_formats, :cell_style_formats, :cell_style_names) do
+          def self.from_hash(styles)
+            new(
+              fonts: styles.fetch(:fonts),
+              fills: styles.fetch(:fills),
+              borders: styles.fetch(:borders),
+              xf_entries: styles.fetch(:cell_formats),
+              number_formats: styles.fetch(:number_formats),
+              cell_style_formats: [],
+              cell_style_names: []
+            )
+          end
+        end
+        private_constant :StyleTable
       end
 
       # High-performance streaming worksheet providing Caxlsx DSL ergonomics
       # while streaming row data directly into zip output with O(1) memory.
       class StreamingWorksheet
+        # Maps Caxlsx conditional formatting options to the names that xlsxrb takes.
+        CONDITIONAL_FORMAT_KEYS = {
+          formula: :formulas, dxfId: :differential_format_id, stopIfTrue: :stop_if_true, aboveAverage: :above_average,
+          equalAverage: :equal_average, stdDev: :standard_deviation, timePeriod: :time_period
+        }.freeze
+        private_constant :CONDITIONAL_FORMAT_KEYS
+
         # @return [StreamingWorkbook]
         attr_reader :workbook
 
@@ -183,10 +176,11 @@ module Xlsxrb
         def add_conditional_formatting(cells, rules)
           rule_list = rules.is_a?(Array) ? rules : [rules]
           rule_list.each do |rule|
-            opts = rule.is_a?(Hash) ? rule.dup : {}
-            opts[:type] = normalize_ooxml_enum(opts[:type]) if opts.key?(:type)
-            opts[:operator] = normalize_ooxml_enum(opts[:operator]) if opts.key?(:operator)
-            opts[:time_period] = normalize_ooxml_enum(opts[:time_period]) if opts.key?(:time_period)
+            opts = rule.is_a?(Hash) ? rule.transform_keys(CONDITIONAL_FORMAT_KEYS) : {}
+            %i[type operator time_period].each { |key| opts[key] = normalize_ooxml_enum(opts[key]) if opts.key?(key) }
+            %i[color_scale data_bar icon_set].each { |key| opts[key] = opts[key].to_xlsxrb_hash if opts[key].respond_to?(:to_xlsxrb_hash) }
+            # A rule that draws a scale, a bar, or icons has neither formulas nor an operator.
+            opts = opts.except(:formulas, :operator) if %i[color_scale data_bar icon_set].include?(opts[:type])
             @stream_writer.conditional_format(cells, **opts)
           end
         end
@@ -271,7 +265,7 @@ module Xlsxrb
         def date1904=(v)
           Caxlsx.validate_boolean(v)
           @date1904 = v
-          @stream_writer.workbook_properties(date1904: v)
+          @stream_writer.workbook_properties = { date1904: v }
         end
 
         # Adds a new streaming worksheet to the workbook.

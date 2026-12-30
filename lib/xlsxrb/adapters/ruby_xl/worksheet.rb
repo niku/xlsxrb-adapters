@@ -1539,15 +1539,13 @@ module Xlsxrb
 
           ie_data = if @ignored_errors && !@ignored_errors.empty?
                       @ignored_errors.map do |ie|
-                        if ie.is_a?(Hash)
-                          ie
-                        elsif ie.respond_to?(:to_h)
-                          ie.to_h
+                        if ie.respond_to?(:to_h)
+                          ie.to_h.transform_keys(eval_error: :evaluation_error)
                         elsif ie.respond_to?(:sqref)
                           h = { sqref: ie.sqref.to_s }
                           %i[eval_error two_digit_text_year number_stored_as_text formula formula_range unlocked_formula empty_cell_reference list_data_validation calculated_column].each do |field|
                             val = ie.public_send(field) if ie.respond_to?(field)
-                            h[field] = true if val
+                            h[field == :eval_error ? :evaluation_error : field] = true if val
                           end
                           h
                         end
@@ -1586,7 +1584,7 @@ module Xlsxrb
             print_titles: base&.print_titles,
             freeze_pane: base&.freeze_pane,
             split_pane: base&.split_pane,
-            selection: base&.selection,
+            selections: base&.selections,
             sheet_view: sheet_view_data,
             sheet_properties: sheet_props.empty? ? nil : sheet_props,
             filter_columns: base&.filter_columns,
@@ -1597,12 +1595,22 @@ module Xlsxrb
             cell_watches: base&.cell_watches,
             ignored_errors: ie_data,
             phonetic_properties: @phonetic_properties || base&.phonetic_properties,
-            sheet_calc_properties: @sheet_calc_pr || base&.sheet_calc_properties,
+            sheet_calculation_properties: sheet_calculation_properties_for_xlsxrb(base),
             background_image: @background_image || base&.background_image,
             row_breaks: base&.row_breaks,
             column_breaks: base&.column_breaks
           )
         end
+
+        # @param base [Xlsxrb::Elements::Worksheet, nil]
+        # @return [Hash, nil]
+        #: (untyped base) -> untyped
+        def sheet_calculation_properties_for_xlsxrb(base)
+          return base&.sheet_calculation_properties unless @sheet_calc_pr
+
+          @sheet_calc_pr.to_h.transform_keys(full_calc_on_load: :full_calculation_on_load)
+        end
+        private :sheet_calculation_properties_for_xlsxrb
 
         # Inspect representation.
         #

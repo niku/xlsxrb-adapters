@@ -5,40 +5,6 @@
 module Xlsxrb
   module Adapters
     module Writexlsx
-      # Legend value that preserves string equality while supporting Hash #dig for xlsxrb
-      class LegendValue < String
-        # @param position [String]
-        # @param options [Hash{Symbol => untyped}]
-        #: (?String position, ?Hash[Symbol, untyped] options) -> void
-        def initialize(position = "r", options = {})
-          super(position.to_s)
-          @options = options
-        end
-
-        # @param key [Symbol, String]
-        # @param rest [Array<untyped>]
-        # @return [untyped]
-        #: (Symbol | String key, *untyped rest) -> untyped
-        def dig(key, *rest)
-          case key
-          when :position then to_s
-          else
-            @options.dig(key, *rest)
-          end
-        end
-
-        # @param key [Symbol, String]
-        # @return [untyped]
-        #: (Symbol | String key) -> untyped
-        def [](key)
-          case key
-          when :position then to_s
-          else
-            @options[key]
-          end
-        end
-      end
-
       # Represents a chart object in WriteXLSX
       class Chart
         include Utility::CellReference
@@ -306,7 +272,7 @@ module Xlsxrb
         #: () -> Hash[Symbol, untyped]
         def to_chart_options
           chart_type = case @type.to_s.downcase
-                       when "col", "column" then :col
+                       when "col", "column" then :column
                        when "bar" then :bar
                        when "line" then :line
                        when "pie" then :pie
@@ -321,57 +287,23 @@ module Xlsxrb
           cat_title = @x_axis[:name] || @x_axis[:title]
           val_title = @y_axis[:name] || @y_axis[:title]
 
-          mapped_series = @series.map do |s|
-            series_hash = s.dup
-            series_hash[:categories] ||= series_hash.delete(:cat_ref) if series_hash.key?(:cat_ref)
-            series_hash[:values] ||= series_hash.delete(:val_ref) if series_hash.key?(:val_ref)
-            series_hash[:secondary_axis] = true if s[:y2_axis] == 1 || s[:y2_axis] == true || s[:axis] == 2 || s[:axis] == :secondary || s[:secondary_axis]
-            series_hash
+          mapped_series = @series.map { |s| series_for_xlsxrb(s) }
+          @combined_charts&.each do |comb|
+            mapped_series.concat(comb.series.map { |s| series_for_xlsxrb(s, type: comb.default_chart_type) })
           end
 
-          if @combined_charts && !@combined_charts.empty?
-            @combined_charts.each do |comb|
-              comb_type = comb.default_chart_type
-              comb.series.each do |s|
-                series_hash = s.dup
-                series_hash[:categories] ||= series_hash.delete(:cat_ref) if series_hash.key?(:cat_ref)
-                series_hash[:values] ||= series_hash.delete(:val_ref) if series_hash.key?(:val_ref)
-                series_hash[:type] ||= comb_type
-                series_hash[:secondary_axis] = true if s[:y2_axis] == 1 || s[:y2_axis] == true || s[:axis] == 2 || s[:axis] == :secondary || s[:secondary_axis]
-                mapped_series << series_hash
-              end
-            end
-          end
+          sec_axis = @y2_axis || @combined_charts&.filter_map { |c| c.instance_variable_get(:@y2_axis) }&.first
 
-          legend_val = if @legend.empty?
-                         nil
-                       else
-                         pos = if @legend.is_a?(Hash)
-                                 @legend[:position] || "r"
-                               else
-                                 @legend.to_s
-                               end
-                         opts = @legend.is_a?(Hash) ? @legend : { position: pos }
-                         LegendValue.new(pos, opts)
-                       end
-
-          res = {
+          {
             type: chart_type,
             title: title_str,
             series: mapped_series,
-            cat_axis_title: cat_title,
-            val_axis_title: val_title,
-            legend: legend_val,
+            category_axis: ({ title: cat_title } if cat_title),
+            value_axis: ({ title: val_title } if val_title),
+            secondary_value_axis: ({ title: sec_axis[:name] || sec_axis[:title] }.compact if sec_axis && !sec_axis.empty?),
+            legend: legend_for_xlsxrb,
             style: @style_id
-          }
-
-          sec_axis = @y2_axis || @combined_charts&.map { |c| c.instance_variable_get(:@y2_axis) }&.compact&.first
-          if sec_axis && !sec_axis.empty?
-            val2_title = sec_axis[:name] || sec_axis[:title]
-            res[:secondary_value_axis] = { title: val2_title, name: val2_title }.compact.merge(sec_axis)
-          end
-
-          res.compact
+          }.compact
         end
 
         # Factory method to create appropriate Chart subclass instance
@@ -400,6 +332,73 @@ module Xlsxrb
         end
 
         private
+
+        LEGEND_POSITIONS = {
+          "b" => :bottom, "bottom" => :bottom, "l" => :left, "left" => :left, "r" => :right, "right" => :right,
+          "t" => :top, "top" => :top, "tr" => :top_right, "top_right" => :top_right
+        }.freeze
+        private_constant :LEGEND_POSITIONS
+
+        # Maps write_xlsx dash types to canonical xlsxrb Symbols; the other names are the same.
+        DASH_TYPES = {
+          round_dot: :system_dot, square_dot: :system_dash, long_dash: :large_dash, long_dash_dot: :large_dash_dot, long_dash_dot_dot: :large_dash_dot_dot
+        }.freeze
+        private_constant :DASH_TYPES
+
+        # @return [Hash, false, nil] Legend attributes, false for a chart without a legend, or nil for the default one.
+        #: () -> (Hash[Symbol, untyped] | false | nil)
+        def legend_for_xlsxrb
+          return nil if @legend.nil? || @legend.empty?
+
+          position = (@legend.is_a?(Hash) ? @legend[:position] || "right" : @legend).to_s
+          return false if position == "none"
+
+          overlay = position.start_with?("overlay_") || nil
+          { position: LEGEND_POSITIONS.fetch(position.delete_prefix("overlay_"), :right), overlay: overlay }.compact
+        end
+
+        # @param series [Hash] Series options stored by #add_series.
+        # @param type [Symbol, nil] Type of the series in a combined chart.
+        # @return [Hash]
+        #: (Hash[Symbol, untyped] series, ?type: Symbol?) -> Hash[Symbol, untyped]
+        def series_for_xlsxrb(series, type: nil)
+          secondary = [1, true].include?(series[:y2_axis]) || [2, :secondary].include?(series[:axis]) || series[:secondary_axis]
+          {
+            name: series[:name],
+            categories: reference_for_xlsxrb(series[:categories] || series[:cat_ref]),
+            values: reference_for_xlsxrb(series[:values] || series[:val_ref]),
+            type: series[:type] || type,
+            secondary_axis: secondary ? true : nil,
+            line: line_for_xlsxrb(series[:line]),
+            fill: fill_for_xlsxrb(series[:fill])
+          }.compact
+        end
+
+        #: (untyped reference) -> untyped
+        def reference_for_xlsxrb(reference)
+          reference.is_a?(String) ? reference.delete_prefix("=") : reference
+        end
+
+        # @param line [Hash, nil]
+        # @return [Hash, nil]
+        #: (Hash[Symbol, untyped]? line) -> Hash[Symbol, untyped]?
+        def line_for_xlsxrb(line)
+          return nil unless line
+          return { none: true } if [1, true].include?(line[:none])
+
+          dash = line[:dash_type]&.to_sym
+          { color: Colors.to_hex(line[:color]), width: line[:width], dash: DASH_TYPES.fetch(dash, dash) }.compact
+        end
+
+        # @param fill [Hash, nil]
+        # @return [Hash, nil]
+        #: (Hash[Symbol, untyped]? fill) -> Hash[Symbol, untyped]?
+        def fill_for_xlsxrb(fill)
+          return nil unless fill
+          return { none: true } if [1, true].include?(fill[:none])
+
+          { color: Colors.to_hex(fill[:color]) }.compact
+        end
 
         #: (untyped data) -> untyped
         def aref_to_formula(data)

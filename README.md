@@ -1109,7 +1109,7 @@ The Dev Container configuration mounts the sibling `../xlsxrb` repository at `/w
 ]
 ```
 
-In CI (`.github/workflows/main.yml`), the sibling `xlsxrb` checkout is pinned to a release tag in the `0.3.x` series (currently `v0.3.0`) so that `bundle install` continues to satisfy the `"~> 0.3.0"` dependency constraint when `xlsxrb` `main` moves to `0.4.0`. Update this tag whenever a new `0.3.x` patch release of `xlsxrb` is published.
+In CI (`.github/workflows/main.yml`), the sibling `xlsxrb` checkout is pinned to a release tag in the `0.4.x` series (currently `v0.4.0`) so that `bundle install` continues to satisfy the `"~> 0.4.0"` dependency constraint when `xlsxrb` `main` moves to `0.5.0`. Update this tag whenever a new `0.4.x` patch release of `xlsxrb` is published.
 
 Run test suites, compatibility harnesses, and benchmarks with:
 

@@ -9,6 +9,7 @@ require_relative "constants"
 require_relative "formula"
 require_relative "url"
 require_relative "format"
+require_relative "../split_pane_units"
 
 module Xlsxrb
   module Adapters
@@ -812,6 +813,7 @@ module Xlsxrb
                 s_idx = fmt ? style_map[fmt] : nil
 
                 cell_val = rec.formula ? cached : val
+                cell_val = date_serial(cell_val) if cell_val.is_a?(Date) || cell_val.is_a?(Time)
 
                 row_cells << Xlsxrb::Elements::Cell.fast_create(
                   r_idx,
@@ -870,10 +872,10 @@ module Xlsxrb
                              end
           split_pane_data = if !@freeze_panes && @split_panes
                               {
-                                x_split: @split_panes[:vertical],
-                                y_split: @split_panes[:horizontal],
+                                x_split: SplitPaneUnits.horizontal_points(@split_panes[:horizontal]),
+                                y_split: SplitPaneUnits.vertical_points(@split_panes[:vertical]),
                                 state: :split
-                              }
+                              }.compact
                             end
 
           page_margins_data = {
@@ -931,6 +933,12 @@ module Xlsxrb
           else
             DateTime.new(dt.year, dt.month, dt.day, dt.hour, dt.min, dt.sec)
           end
+        end
+
+        # libxlsxwriter stores a date as its serial number and shows it as one unless the cell has a date format.
+        #: (Date | Time value) -> Numeric
+        def date_serial(value)
+          value.instance_of?(Date) ? Xlsxrb.date_to_serial(value) : Xlsxrb.time_to_serial(value)
         end
 
         #: (untyped breaks) -> Integer

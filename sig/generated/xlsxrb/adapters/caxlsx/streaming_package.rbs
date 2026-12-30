@@ -19,11 +19,34 @@ module Xlsxrb
         #
         # @return [void]
         def close: () -> untyped
+
+        # Style tables of Caxlsx::Styles under the names that Xlsxrb::StreamWriter#close reads.
+        class StyleTable < Struct[untyped]
+          attr_accessor fonts(): untyped
+
+          attr_accessor fills(): untyped
+
+          attr_accessor borders(): untyped
+
+          attr_accessor xf_entries(): untyped
+
+          attr_accessor number_formats(): untyped
+
+          attr_accessor cell_style_formats(): untyped
+
+          attr_accessor cell_style_names(): untyped
+
+          def self.new: (?untyped fonts, ?untyped fills, ?untyped borders, ?untyped xf_entries, ?untyped number_formats, ?untyped cell_style_formats, ?untyped cell_style_names) -> instance
+                      | (?fonts: untyped, ?fills: untyped, ?borders: untyped, ?xf_entries: untyped, ?number_formats: untyped, ?cell_style_formats: untyped, ?cell_style_names: untyped) -> instance
+        end
       end
 
       # High-performance streaming worksheet providing Caxlsx DSL ergonomics
       # while streaming row data directly into zip output with O(1) memory.
       class StreamingWorksheet
+        # Maps Caxlsx conditional formatting options to the names that xlsxrb takes.
+        CONDITIONAL_FORMAT_KEYS: untyped
+
         # @return [StreamingWorkbook]
         attr_reader workbook: untyped
 

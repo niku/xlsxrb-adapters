@@ -403,6 +403,9 @@ module Xlsxrb
                        Xlsxrb::Elements::RichText.new(runs: [run])
                      elsif type == :boolean
                        @value == 1
+                     elsif (@value.is_a?(Date) || @value.is_a?(Time)) && styles.cellXfs[effective_style_index.to_i]&.numFmtId.to_i.zero?
+                       # Caxlsx shows a date as its serial number when the style of the cell has no number format
+                       date_serial(@value)
                      else
                        @value
                      end
@@ -422,6 +425,12 @@ module Xlsxrb
         end
 
         private
+
+        #: (Date | Time value) -> Numeric
+        def date_serial(value)
+          date1904 = Workbook.date1904 ? true : false
+          value.instance_of?(Date) ? Xlsxrb.date_to_serial(value, date1904: date1904) : Xlsxrb.time_to_serial(value, date1904: date1904)
+        end
 
         def styles
           @row.worksheet.styles

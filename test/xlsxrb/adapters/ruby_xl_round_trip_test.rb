@@ -10,7 +10,7 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
       w.sheet("Template") do |s|
         s.sheet_format(default_row_height: 21.0)
         s.row(%w[202502 202503])
-        s.conditional_format("A1:B1", type: :cell_is, operator: :greater_than, formula: "15", priority: 1)
+        s.conditional_format("A1:B1", type: :cell_is, operator: :greater_than, formulas: ["15"], priority: 1)
       end
     end
   end
@@ -209,7 +209,7 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
       Xlsxrb.write(path) do |w|
         w.sheet("CF") do |s|
           s.row([10, 20])
-          s.conditional_format("A1:B1", type: :cell_is, operator: :greater_than, formula: "15", priority: 1, fill_color: "FFBFBFBF")
+          s.conditional_format("A1:B1", type: :cell_is, operator: :greater_than, formulas: ["15"], priority: 1, fill_color: "FFBFBFBF")
         end
       end
 
@@ -218,7 +218,7 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
       wb.write(path)
 
       re_styles = Xlsxrb::Ooxml::StylesParser.parse(Xlsxrb::Ooxml::ZipReader.open(path) { |z| z.read_entry("xl/styles.xml") })
-      assert_equal 1, re_styles.dxfs.size
+      assert_equal 1, re_styles.differential_formats.size
     end
   end
 
@@ -387,6 +387,42 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
       assert_equal :shared, re_slave.type
       assert_nil re_slave.ref
       assert_equal 0, re_slave.shared_index
+    end
+  end
+
+  def test_dates_without_a_date_format_stay_serial_numbers
+    with_tempfile do |path|
+      formats = [::RubyXL, Xlsxrb::Adapters::RubyXL].map do |mod|
+        wb = mod::Workbook.new
+        wb[0].add_cell(0, 0, Date.new(2026, 1, 15))
+        wb.write(path)
+        Zip::File.open(path) { |zip| zip.read("xl/styles.xml")[%r{<cellXfs.*?</cellXfs>}m].scan(/numFmtId="(\d+)"/) }
+      end
+      assert_equal [["0"]], formats[0]
+      assert_equal formats[0], formats[1]
+    end
+  end
+
+  def test_newer_functions_have_the_prefix_of_the_file
+    with_tempfile do |path|
+      Xlsxrb.write(path) { |w| w.sheet("S") { |s| s.row([1, Xlsxrb.formula("XLOOKUP(1,A1:A1,A1:A1)", cached_value: 1)]) } }
+
+      wb = Xlsxrb::Adapters::RubyXL::Parser.parse(path)
+      expected = ::RubyXL::Parser.parse(path)[0][0][1].formula.expression
+      assert_equal expected, wb[0][0][1].formula.expression
+
+      wb.write(path)
+      assert_equal expected, ::RubyXL::Parser.parse(path)[0][0][1].formula.expression
+    end
+  end
+
+  def test_text_rotation_is_read_in_the_units_of_the_file
+    with_tempfile do |path|
+      Xlsxrb.write(path) do |w|
+        w.style(:down, alignment: { text_rotation: -45 })
+        w.sheet("S") { |s| s.row(["x"], cell_styles: [:down]) }
+      end
+      assert_equal ::RubyXL::Parser.parse(path)[0][0][0].text_rotation, Xlsxrb::Adapters::RubyXL::Parser.parse(path)[0][0][0].text_rotation
     end
   end
 end

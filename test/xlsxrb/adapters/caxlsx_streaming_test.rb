@@ -115,4 +115,23 @@ class XlsxrbAdaptersCaxlsxStreamingTest < Test::Unit::TestCase
   def test_streaming_package_alias_namespace
     assert_equal Xlsxrb::Adapters::Caxlsx::StreamingPackage, Xlsxrb::Adapters::Axlsx::StreamingPackage
   end
+
+  def test_streaming_conditional_formats_take_caxlsx_options
+    with_tempfile do |path|
+      Xlsxrb::Adapters::Caxlsx::StreamingPackage.open(path) do |pkg|
+        highlight = pkg.workbook.styles.add_style(b: true, type: :dxf)
+        pkg.workbook.add_worksheet(name: "S") do |ws|
+          ws.add_row [1, 2]
+          ws.add_conditional_formatting("A1:A9", type: :cellIs, operator: :between, formula: %w[1 5], dxfId: highlight, stopIfTrue: true)
+          ws.add_conditional_formatting("B1:B9", type: :colorScale, color_scale: Xlsxrb::Adapters::Caxlsx::ColorScale.three_tone)
+        end
+      end
+
+      between, scale = Xlsxrb.load(path).sheet(0).conditional_formats.map(&:to_h)
+      assert_equal %w[1 5], between[:formulas]
+      assert_equal true, between[:stop_if_true]
+      assert_not_nil between[:differential_format_id]
+      assert_equal 3, scale.dig(:color_scale, :colors).size
+    end
+  end
 end

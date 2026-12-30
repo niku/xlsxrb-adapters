@@ -90,7 +90,7 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
       wb = Xlsxrb.load(path)
       sheet = wb.sheets.first
       assert_equal true, sheet.sheet_view.to_h[:tab_selected]
-      assert_equal({ active_cell: "B2", sqref: "B2:C3", pane: :bottom_right }, sheet.selection.to_h)
+      assert_equal({ active_cell: "B2", sqref: "B2:C3", pane: :bottom_right }, sheet.selections.first.to_h)
     end
   end
 
@@ -492,12 +492,12 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
     assert_equal :superscript, font.vertAlign
     assert_equal :superscript, font.vert_align
     assert_includes font.to_xml_string, '<vertAlign val="superscript"/>'
-    assert_equal :superscript, font.to_xlsxrb_hash[:vert_align]
+    assert_equal :superscript, font.to_xlsxrb_hash[:vertical_align]
 
     font.vert_align = :subscript
     assert_equal :subscript, font.vertAlign
     assert_includes font.to_xml_string, '<vertAlign val="subscript"/>'
-    assert_equal :subscript, font.to_xlsxrb_hash[:vert_align]
+    assert_equal :subscript, font.to_xlsxrb_hash[:vertical_align]
 
     assert_raises(ArgumentError) do
       font.vert_align = :invalid_align
@@ -558,5 +558,60 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
     tbl = ewb.sheets.first.tables.first
     assert_equal "SummaryTable", tbl.to_h[:name]
     assert_equal "A1:B2", tbl.to_h[:ref]
+  end
+
+  def test_charts_refer_to_the_cells_of_their_series
+    with_tempfile do |path|
+      pkg = Xlsxrb::Adapters::Caxlsx::Package.new
+      pkg.workbook.add_worksheet(name: "D") do |ws|
+        ws.add_row %w[Name Amount]
+        ws.add_row ["a", 1]
+        ws.add_row ["b", 2]
+        ws.add_chart(Xlsxrb::Adapters::Caxlsx::BarChart, bar_dir: :col) do |c|
+          c.add_series data: ws["B2:B3"], labels: ws["A2:A3"], title: ws["B1"]
+        end
+        ws.add_chart(Xlsxrb::Adapters::Caxlsx::BarChart) { |c| c.add_series data: ws["B2:B3"], title: "Literal" }
+      end
+      pkg.serialize(path)
+
+      columns, bars = Xlsxrb.load(path).sheet(0).charts
+      assert_equal :column, columns.bar_direction
+      series = columns.series.first.to_h
+      assert_equal "'D'!$A$2:$A$3", series[:categories]
+      assert_equal "'D'!$B$2:$B$3", series[:values]
+      assert_equal "Amount", series[:name]
+      assert_equal :bar, bars.bar_direction
+      assert_equal "Literal", bars.series.first.name
+    end
+  end
+
+  def test_tables_hyperlinks_and_split_panes_match_caxlsx
+    with_tempfile do |path|
+      parts = [[::Axlsx::Package, ::Axlsx], [Xlsxrb::Adapters::Caxlsx::Package, Xlsxrb::Adapters::Caxlsx]].map do |klass, _|
+        pkg = klass.new
+        pkg.workbook.add_worksheet(name: "D") do |ws|
+          ws.add_row %w[Name Amount]
+          ws.add_row ["a", 1]
+          ws.add_table "A1:B2", name: "Tbl", style_info: { name: "TableStyleMedium23", show_row_stripes: true }
+          ws.add_hyperlink location: "https://example.com/a", ref: "A2"
+          ws.add_hyperlink location: "'D'!B2", ref: "B2", target: :sheet
+          ws.sheet_view.pane do |pane|
+            pane.state = :split
+            pane.x_split = 2000
+            pane.y_split = 1000
+          end
+        end
+        pkg.serialize(path)
+        Zip::File.open(path) do |zip|
+          sheet = zip.read("xl/worksheets/sheet1.xml")
+          table = zip.read("xl/tables/table1.xml")
+          [table.scan(/<tableColumn [^>]*name="([^"]+)"/), table[/showRowStripes="\d"/], sheet.scan(/[xy]Split="\d+"/).sort,
+           sheet.scan(/<hyperlink [^>]*>/).map { |tag| [tag[/ ref="[^"]*"/], tag[/ location="[^"]*"/]] },
+           zip.read("xl/worksheets/_rels/sheet1.xml.rels")[/Target="(https[^"]*)"/, 1]]
+        end
+      end
+      assert_equal [["Name"], ["Amount"]], parts[0][0]
+      assert_equal parts[0], parts[1]
+    end
   end
 end

@@ -1,0 +1,29 @@
+# Generated from lib/xlsxrb/adapters/split_pane_units.rb with RBS::Inline
+
+module Xlsxrb
+  module Adapters
+    # Converts the split positions of libxlsxwriter-style APIs into the points that xlsxrb expects.
+    #
+    # Excel::Writer::XLSX, write_xlsx, and libxlsxwriter take the vertical position in points (row height units) and
+    # the horizontal position in character units (column width units), and add the size of the row and column headers.
+    module SplitPaneUnits
+      ROW_HEADER_POINTS: ::Float
+
+      COLUMN_HEADER_POINTS: ::Float
+
+      MAX_DIGIT_WIDTH: ::Integer
+
+      PADDING: ::Integer
+
+      # @param height [Numeric, nil] Distance from the top in row height units.
+      # @return [Float, nil] Distance from the top in points, or nil without a horizontal split.
+      # : (Numeric? height) -> Float?
+      def self.vertical_points: (Numeric? height) -> Float?
+
+      # @param width [Numeric, nil] Distance from the left in column width units.
+      # @return [Float, nil] Distance from the left in points, or nil without a vertical split.
+      # : (Numeric? width) -> Float?
+      def self.horizontal_points: (Numeric? width) -> Float?
+    end
+  end
+end

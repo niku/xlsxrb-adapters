@@ -690,6 +690,11 @@ module Xlsxrb
         # : () -> Xlsxrb::Elements::Worksheet
         def to_xlsxrb: () -> Xlsxrb::Elements::Worksheet
 
+        # @param base [Xlsxrb::Elements::Worksheet, nil]
+        # @return [Hash, nil]
+        # : (untyped base) -> untyped
+        def sheet_calculation_properties_for_xlsxrb: (untyped base) -> untyped
+
         # Inspect representation.
         #
         # @return [String]

@@ -217,11 +217,11 @@ module Xlsxrb
           return [[], Helpers::BUILT_IN_NUMBER_FORMATS.dup, nil] unless styles_xml
 
           parsed = Ooxml::StylesParser.parse(styles_xml)
-          cell_xfs_raw = parsed.respond_to?(:cell_xfs) ? parsed.cell_xfs : (parsed[:cell_xfs] || [])
+          cell_xfs_raw = parsed.respond_to?(:cell_formats) ? parsed.cell_formats : (parsed[:cell_formats] || [])
           cell_xfs = cell_xfs_raw.map do |xf|
-            { numFmtId: (xf.is_a?(Hash) ? xf[:num_fmt_id] : xf.num_fmt_id) || 0 }
+            { numFmtId: (xf.is_a?(Hash) ? xf[:number_format_id] : xf.number_format_id) || 0 }
           end
-          raw_num_fmts = parsed.respond_to?(:number_formats) ? parsed.number_formats : (parsed[:num_fmts] || {})
+          raw_num_fmts = parsed.respond_to?(:number_formats) ? parsed.number_formats : (parsed[:number_formats] || {})
           num_fmts = Helpers::BUILT_IN_NUMBER_FORMATS.dup.merge(raw_num_fmts)
 
           [cell_xfs, num_fmts, parsed]
@@ -273,8 +273,7 @@ module Xlsxrb
               zip_reader: @zip,
               entry_name: sheet_path,
               state: sheet_id_info[:state] || :visible,
-              date1904: @date1904,
-              trim_empty_rows: @trim_empty_rows
+              date1904: @date1904
             )
             sheet = Sheet.new(self, xml, sheet_id_info, stream_sheet: stream_sheet)
             sheet.parse_headers! if parse_headers

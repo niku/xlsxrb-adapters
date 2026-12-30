@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Until 1.0.0, the major and minor version numbers track `xlsxrb`; patch versions are used for changes in `xlsxrb-adapters` itself.
 
+## [0.4.0] - 2026-12-30
+
+### Changed
+- Set version to `0.4.0` to align major and minor versions with `xlsxrb` `0.4.x`.
+- Constrain the `xlsxrb` dependency in `xlsxrb-adapters.gemspec` to `"~> 0.4.0"` (`>= 0.4.0`, `< 0.5`).
+- Support `xlsxrb` `0.4.0` breaking changes across adapters:
+  - Adopt renamed style keys (`cell_formats`, `differential_formats`, `number_formats`, `number_format_id`, `size`, `vertical_align`, `pattern_type`, `foreground_color`, `background_color`), `calculation_properties`, `sheet_calculation_properties`, `selections`, `evaluation_error`, and the conditional format keys `differential_format_id`, `standard_deviation`, and `formulas`.
+  - Pass scales, data bars, icon sets, tables, hyperlinks, chart axes, and legends in the shape of the `xlsxrb` value objects.
+  - Close `StreamingPackage` through `Xlsxrb::StreamWriter#close` instead of a copy of it.
+- A date in a cell without a date format is still written as its serial number, as `rubyXL`, `caxlsx`, and `fast_excel` do; `xlsxrb` `0.4.0` gives such a cell a date format.
+- `RubyXL` still returns the text rotation and the `_xlfn.` prefix of newer functions as they are in the file, as `rubyXL` does.
+- Objects returned by `#to_xlsxrb` and `Chart#to_chart_options` have the `xlsxrb` `0.4.0` names.
+
+### Fixed
+- `Caxlsx`: write the cell references of chart series, the direction of bar charts, the columns and style flags of tables, and the targets of hyperlinks. Accept `caxlsx` option names and `ColorScale`, `DataBar`, and `IconSet` objects in `StreamingWorksheet#add_conditional_formatting`.
+- `WriteXLSX`: accept `:header` columns in `add_table` and write the header cells, translate the table options (`:style`, `:banded_rows`, `:total_row`, `:header_row`, `:autofilter`, and so on), and no longer raise for a chart with `set_legend`.
+- `WriteXLSX` and `FastExcel`: write the position of `split_panes` in the units of the original gems. `FastExcel` had the two directions swapped.
+
 ## [0.3.0] - 2026-12-25
 
 ### Changed

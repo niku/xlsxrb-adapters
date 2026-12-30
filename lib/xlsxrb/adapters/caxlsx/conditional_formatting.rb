@@ -59,6 +59,12 @@ module Xlsxrb
         def to_xml_string(str = +"")
           serialized_tag("cfvo", str)
         end
+
+        # @return [Hash]
+        #: () -> Hash[Symbol, untyped]
+        def to_xlsxrb_hash
+          { type: type, value: val, greater_than_or_equal: gte }.compact
+        end
       end
 
       # Collection of Cfvo objects.
@@ -146,6 +152,12 @@ module Xlsxrb
           value_objects.to_xml_string(str)
           colors.each { |color| color.to_xml_string(str) }
           str << "</colorScale>"
+        end
+
+        # @return [Hash]
+        #: () -> Hash[Symbol, untyped]
+        def to_xlsxrb_hash
+          { thresholds: value_objects.map(&:to_xlsxrb_hash), colors: colors.map { |color| color.rgb || "FF000000" } }
         end
 
         private
@@ -262,6 +274,18 @@ module Xlsxrb
           end
         end
 
+        # @return [Hash]
+        #: () -> Hash[Symbol, untyped]
+        def to_xlsxrb_hash
+          {
+            min_length: min_length,
+            max_length: max_length,
+            show_value: show_value,
+            thresholds: value_objects.map(&:to_xlsxrb_hash),
+            color: color.rgb || "FF5A8DD4"
+          }
+        end
+
         private
 
         # @param cfvos [Array[Hash{Symbol => untyped}]]
@@ -361,6 +385,18 @@ module Xlsxrb
           serialized_tag("iconSet", str) do
             @value_objects&.each { |cfvo| cfvo.to_xml_string(str) }
           end
+        end
+
+        # @return [Hash]
+        #: () -> Hash[Symbol, untyped]
+        def to_xlsxrb_hash
+          {
+            icon_style: iconSet,
+            percent: percent,
+            reverse: reverse,
+            show_value: showValue,
+            thresholds: interpolationPoints.map { |point| { type: :percent, value: point } }
+          }
         end
 
         private
@@ -598,6 +634,32 @@ module Xlsxrb
           @data_bar&.to_xml_string(str) if @data_bar && @type == :dataBar
           @icon_set&.to_xml_string(str) if @icon_set && @type == :iconSet
           str << "</cfRule>"
+        end
+
+        # @param sqref [String]
+        # @return [Hash]
+        #: (String sqref) -> Hash[Symbol, untyped]
+        def to_xlsxrb_hash(sqref)
+          {
+            sqref: sqref,
+            type: type,
+            operator: operator,
+            formulas: formula ? Array(formula) : nil,
+            differential_format_id: dxfId,
+            priority: priority,
+            stop_if_true: stopIfTrue,
+            above_average: aboveAverage,
+            percent: percent,
+            bottom: bottom,
+            text: text,
+            time_period: timePeriod,
+            rank: rank,
+            standard_deviation: stdDev,
+            equal_average: equalAverage,
+            color_scale: @color_scale&.to_xlsxrb_hash,
+            data_bar: @data_bar&.to_xlsxrb_hash,
+            icon_set: @icon_set&.to_xlsxrb_hash
+          }.compact
         end
       end
 

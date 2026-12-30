@@ -126,30 +126,22 @@ module Xlsxrb
 
           styles_hash = {
             fonts: [
-              { name: font_name, sz: font_size, family: font_family_id },
-              { name: font_name, sz: font_size, family: font_family_id, b: true }
+              { name: font_name, size: font_size, family: font_family_id },
+              { name: font_name, size: font_size, family: font_family_id, bold: true }
             ],
-            fills: [{ pattern: "none" }, { pattern: "gray125" }],
+            fills: [{ pattern_type: "none" }, { pattern_type: "gray125" }],
             borders: [{}],
-            cell_xfs: [
-              { num_fmt_id: 0, font_id: 0, fill_id: 0, border_id: 0 },
-              { num_fmt_id: 164, font_id: 0, fill_id: 0, border_id: 0, apply_number_format: 1 },
-              { num_fmt_id: 165, font_id: 0, fill_id: 0, border_id: 0, apply_number_format: 1 },
-              { num_fmt_id: 0, font_id: 1, fill_id: 0, border_id: 0, apply_alignment: 1, alignment: { horizontal: "center", vertical: "center" } },
-              { num_fmt_id: 164, font_id: 1, fill_id: 0, border_id: 0, apply_alignment: 1, apply_number_format: 1, alignment: { horizontal: "center", vertical: "center" } },
-              { num_fmt_id: 165, font_id: 1, fill_id: 0, border_id: 0, apply_alignment: 1, apply_number_format: 1, alignment: { horizontal: "center", vertical: "center" } }
+            cell_formats: [
+              { number_format_id: 0, font_id: 0, fill_id: 0, border_id: 0 },
+              { number_format_id: 164, font_id: 0, fill_id: 0, border_id: 0, apply_number_format: true },
+              { number_format_id: 165, font_id: 0, fill_id: 0, border_id: 0, apply_number_format: true },
+              { number_format_id: 0, font_id: 1, fill_id: 0, border_id: 0, apply_alignment: true, alignment: { horizontal: "center", vertical: "center" } },
+              { number_format_id: 164, font_id: 1, fill_id: 0, border_id: 0, apply_alignment: true, apply_number_format: true, alignment: { horizontal: "center", vertical: "center" } },
+              { number_format_id: 165, font_id: 1, fill_id: 0, border_id: 0, apply_alignment: true, apply_number_format: true, alignment: { horizontal: "center", vertical: "center" } }
             ],
-            xf_entries: [
-              { num_fmt_id: 0, font_id: 0, fill_id: 0, border_id: 0 },
-              { num_fmt_id: 164, font_id: 0, fill_id: 0, border_id: 0, apply_number_format: 1 },
-              { num_fmt_id: 165, font_id: 0, fill_id: 0, border_id: 0, apply_number_format: 1 },
-              { num_fmt_id: 0, font_id: 1, fill_id: 0, border_id: 0, apply_alignment: 1, alignment: { horizontal: "center", vertical: "center" } },
-              { num_fmt_id: 164, font_id: 1, fill_id: 0, border_id: 0, apply_alignment: 1, apply_number_format: 1, alignment: { horizontal: "center", vertical: "center" } },
-              { num_fmt_id: 165, font_id: 1, fill_id: 0, border_id: 0, apply_alignment: 1, apply_number_format: 1, alignment: { horizontal: "center", vertical: "center" } }
-            ],
-            num_fmts: [
-              { id: 164, code: 'yyyy\\-mm\\-dd' },
-              { id: 165, code: 'yyyy\\-mm\\-dd hh:mm:ss' }
+            number_formats: [
+              { number_format_id: 164, format_code: 'yyyy\\-mm\\-dd' },
+              { number_format_id: 165, format_code: 'yyyy\\-mm\\-dd hh:mm:ss' }
             ]
           }
           styles = Xlsxrb::Elements::Styles.new(styles_hash)

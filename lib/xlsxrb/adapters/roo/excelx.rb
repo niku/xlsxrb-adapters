@@ -527,14 +527,14 @@ module Xlsxrb
             @num_fmts = if parsed_styles.respond_to?(:number_formats)
                           parsed_styles.number_formats
                         elsif parsed_styles.is_a?(Hash)
-                          parsed_styles[:num_fmts] || {}
+                          parsed_styles[:number_formats] || {}
                         else
                           {}
                         end
-            raw_xfs = if parsed_styles.respond_to?(:cell_xfs)
-                        parsed_styles.cell_xfs
+            raw_xfs = if parsed_styles.respond_to?(:cell_formats)
+                        parsed_styles.cell_formats
                       elsif parsed_styles.is_a?(Hash)
-                        parsed_styles[:cell_xfs] || []
+                        parsed_styles[:cell_formats] || []
                       else
                         []
                       end
@@ -544,7 +544,7 @@ module Xlsxrb
           #: (Integer | String style) -> String
           def style_format(style)
             xf = @cell_xfs[style.to_i] || {}
-            num_fmt_id = xf[:num_fmt_id] || 0
+            num_fmt_id = xf[:number_format_id] || 0
             @num_fmts[num_fmt_id] || Format::STANDARD_FORMATS[num_fmt_id] || "General"
           end
 
@@ -675,14 +675,14 @@ module Xlsxrb
           num_fmts = if @parsed_styles.respond_to?(:number_formats)
                        @parsed_styles.number_formats
                      elsif @parsed_styles.is_a?(Hash)
-                       @parsed_styles[:num_fmts] || {}
+                       @parsed_styles[:number_formats] || {}
                      else
                        {}
                      end
-          raw_xfs = if @parsed_styles.respond_to?(:cell_xfs)
-                      @parsed_styles.cell_xfs
+          raw_xfs = if @parsed_styles.respond_to?(:cell_formats)
+                      @parsed_styles.cell_formats
                     elsif @parsed_styles.is_a?(Hash)
-                      @parsed_styles[:cell_xfs] || []
+                      @parsed_styles[:cell_formats] || []
                     else
                       []
                     end
@@ -1046,7 +1046,7 @@ module Xlsxrb
               format_code = if @parsed_styles.is_a?(Xlsxrb::Elements::Styles)
                               @parsed_styles.number_format(style_id) || "General"
                             else
-                              num_fmt_id = xf[:num_fmt_id] || 0
+                              num_fmt_id = xf[:number_format_id] || 0
                               num_fmts[num_fmt_id] || Format::STANDARD_FORMATS[num_fmt_id] || "General"
                             end
               formats[coord] = format_code

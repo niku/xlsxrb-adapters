@@ -122,7 +122,31 @@ module Xlsxrb
           str << "</table>"
         end
 
+        # @return [Hash]
+        #: () -> Hash[Symbol, untyped]
+        def to_xlsxrb_hash
+          info = table_style_info
+          {
+            ref: ref,
+            name: name,
+            display_name: name.to_s.gsub(/\s/, "_"),
+            columns: header_cells.compact.map { |cell| { name: cell.clean_value.to_s } },
+            style_info: {
+              name: info.name,
+              show_first_column: flag?(info.show_first_column),
+              show_last_column: flag?(info.show_last_column),
+              show_row_stripes: flag?(info.show_row_stripes),
+              show_column_stripes: flag?(info.show_column_stripes)
+            }
+          }
+        end
+
         private
+
+        #: (untyped value) -> bool
+        def flag?(value)
+          [1, true, "1", "true", :true].include?(value) # rubocop:disable Lint/BooleanSymbol
+        end
 
         # @return [Array[Cell]]
         #: () -> Array[Cell]

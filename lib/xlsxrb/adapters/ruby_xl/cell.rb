@@ -764,7 +764,7 @@ module Xlsxrb
           Xlsxrb::Elements::Cell.new(
             row_index: row,
             column_index: column,
-            value: value,
+            value: value_for_xlsxrb,
             formula: formula_obj,
             style_index: style_index
           )
@@ -788,6 +788,16 @@ module Xlsxrb
 
         private
 
+        # RubyXL stores a date as its serial number and shows it as one unless the cell has a date format.
+        #: () -> untyped
+        def value_for_xlsxrb
+          result = value
+          return result unless (result.is_a?(Date) || result.is_a?(Time)) && !number_format&.is_date_format?
+
+          date1904 = workbook&.date1904 ? true : false
+          result.instance_of?(Date) ? Xlsxrb.date_to_serial(result, date1904: date1904) : Xlsxrb.time_to_serial(result, date1904: date1904)
+        end
+
         #: (untyped formula_expr) -> Formula?
         def normalize_formula(formula_expr)
           case formula_expr
@@ -797,7 +807,7 @@ module Xlsxrb
             formula_expr
           when Xlsxrb::Elements::Formula
             Formula.new(
-              formula_expr.expression,
+              formula_expr.expression && Xlsxrb::Ooxml::FormulaNames.to_file(formula_expr.expression), # RubyXL shows the names of the file
               t: formula_expr.type,
               ref: formula_expr.ref,
               si: formula_expr.shared_index

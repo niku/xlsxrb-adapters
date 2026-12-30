@@ -41,6 +41,10 @@ module Xlsxrb
         # @return [String]
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
+
+        # @return [Hash]
+        # : () -> Hash[Symbol, untyped]
+        def to_xlsxrb_hash: () -> Hash[Symbol, untyped]
       end
 
       # Collection of Cfvo objects.
@@ -94,6 +98,10 @@ module Xlsxrb
         # @return [String]
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
+
+        # @return [Hash]
+        # : () -> Hash[Symbol, untyped]
+        def to_xlsxrb_hash: () -> Hash[Symbol, untyped]
 
         private
 
@@ -174,6 +182,10 @@ module Xlsxrb
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
 
+        # @return [Hash]
+        # : () -> Hash[Symbol, untyped]
+        def to_xlsxrb_hash: () -> Hash[Symbol, untyped]
+
         private
 
         # @param cfvos [Array[Hash{Symbol => untyped}]]
@@ -236,6 +248,10 @@ module Xlsxrb
         # @return [String]
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
+
+        # @return [Hash]
+        # : () -> Hash[Symbol, untyped]
+        def to_xlsxrb_hash: () -> Hash[Symbol, untyped]
 
         private
 
@@ -397,6 +413,11 @@ module Xlsxrb
         # @return [String]
         # : (?String str) -> String
         def to_xml_string: (?String str) -> String
+
+        # @param sqref [String]
+        # @return [Hash]
+        # : (String sqref) -> Hash[Symbol, untyped]
+        def to_xlsxrb_hash: (String sqref) -> Hash[Symbol, untyped]
       end
 
       # Conditional formatting element applying rules to a range.

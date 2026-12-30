@@ -150,7 +150,7 @@ module Xlsxrb
             ws.sheet_format_pr = sheet.sheet_format.to_h if sheet.respond_to?(:sheet_format) && sheet.sheet_format && !sheet.sheet_format.empty?
             ws.sheet_views = sheet.sheet_view.to_h if sheet.respond_to?(:sheet_view) && sheet.sheet_view && !sheet.sheet_view.empty?
             ws.sheet_properties = sheet.sheet_properties.to_h if sheet.respond_to?(:sheet_properties) && sheet.sheet_properties && !sheet.sheet_properties.empty?
-            ws.sheet_calc_pr = sheet.sheet_calc_properties.to_h if sheet.respond_to?(:sheet_calc_properties) && sheet.sheet_calc_properties
+            ws.sheet_calc_pr = sheet.sheet_calculation_properties.to_h.transform_keys(full_calculation_on_load: :full_calc_on_load) if sheet.respond_to?(:sheet_calculation_properties) && sheet.sheet_calculation_properties
             ws.ignored_errors = sheet.ignored_errors.dup if sheet.respond_to?(:ignored_errors) && sheet.ignored_errors&.any?
             ws.phonetic_properties = sheet.phonetic_properties.dup if sheet.respond_to?(:phonetic_properties) && sheet.phonetic_properties
             ws.background_image = sheet.background_image if sheet.respond_to?(:background_image) && sheet.background_image
@@ -293,7 +293,7 @@ module Xlsxrb
             show_sheet_tabs: show_sheet_tabs,
             tab_ratio: tab_ratio
           )]
-          instance.calc_pr = CalculationProperties.new(full_calc_on_load: true) if wb.respond_to?(:full_calc_on_load?) && wb.full_calc_on_load?
+          instance.calc_pr = CalculationProperties.new(full_calc_on_load: true) if wb.respond_to?(:full_calculation_on_load?) && wb.full_calculation_on_load?
           instance.workbook_properties = WorkbookProperties.new(code_name: wb.code_name, date1904: wb.date1904?) if wb.respond_to?(:code_name) && wb.code_name
 
           instance
@@ -721,7 +721,7 @@ module Xlsxrb
             workbook_protection: wb_protection,
             workbook_properties: wb_props.empty? ? nil : wb_props,
             workbook_view: wb_view.empty? ? nil : wb_view,
-            calc_properties: calc_props.empty? ? nil : calc_props,
+            calculation_properties: calc_props.empty? ? nil : calc_props,
             date1904: date1904?
           )
         end
@@ -740,7 +740,7 @@ module Xlsxrb
           props.delete(:first_sheet_index)
           props.delete(:show_sheet_tabs)
           props.delete(:tab_ratio)
-          props.delete(:full_calc_on_load)
+          props.delete(:full_calculation_on_load)
           props[:code_name] = @workbook_properties.code_name if @workbook_properties&.code_name
           props
         end
@@ -766,9 +766,9 @@ module Xlsxrb
         # @return [Hash]
         #: () -> Hash[Symbol, untyped]
         def calc_properties_for_xlsxrb
-          source_calc = @source_element&.calc_properties
+          source_calc = @source_element&.calculation_properties
           calc_props = source_calc ? source_calc.to_h.dup : {}
-          calc_props[:full_calc_on_load] = true if @calc_pr&.full_calc_on_load
+          calc_props[:full_calculation_on_load] = true if @calc_pr&.full_calc_on_load
           calc_props
         end
 

@@ -172,11 +172,11 @@ module Xlsxrb
         def to_xlsxrb_hash
           {
             name: @name,
-            sz: @sz,
+            size: @sz,
             bold: @b,
             italic: @i,
             underline: @u,
-            vert_align: @vertAlign,
+            vertical_align: @vertAlign,
             strike: @strike,
             color: @color&.rgb,
             family: @family,
@@ -230,9 +230,9 @@ module Xlsxrb
 
         #: () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash
-          res = { pattern: @patternType.to_s }
-          res[:fg_color] = @fgColor.rgb if @fgColor&.rgb
-          res[:bg_color] = @bgColor.rgb if @bgColor&.rgb
+          res = { pattern_type: @patternType.to_s }
+          res[:foreground_color] = @fgColor.rgb if @fgColor&.rgb
+          res[:background_color] = @bgColor.rgb if @bgColor&.rgb
           res
         end
       end
@@ -345,7 +345,7 @@ module Xlsxrb
 
         #: () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash
-          { pattern: "solid" }
+          { pattern_type: "solid" }
         end
 
         private
@@ -755,11 +755,11 @@ module Xlsxrb
         #: () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash
           res = {
-            num_fmt_id: @numFmtId || 0,
+            number_format_id: @numFmtId || 0,
             font_id: @fontId || 0,
             fill_id: @fillId || 0,
             border_id: @borderId || 0,
-            xf_id: @xfId || 0
+            cell_style_format_id: @xfId || 0
           }
           res[:alignment] = @alignment.to_xlsxrb_hash if @alignment
           res[:protection] = @protection.to_xlsxrb_hash if @protection
@@ -881,7 +881,7 @@ module Xlsxrb
           res[:font] = @font.to_xlsxrb_hash if @font
           res[:fill] = @fill.to_xlsxrb_hash if @fill
           res[:border] = @border.to_xlsxrb_hash if @border
-          res[:num_fmt] = { num_fmt_id: @numFmt.numFmtId, format_code: @numFmt.formatCode } if @numFmt
+          res[:number_format] = { number_format_id: @numFmt.numFmtId, format_code: @numFmt.formatCode } if @numFmt
           res
         end
       end
@@ -1408,10 +1408,9 @@ module Xlsxrb
             fonts: @fonts.map(&:to_xlsxrb_hash),
             fills: @fills.map(&:to_xlsxrb_hash),
             borders: @borders.map(&:to_xlsxrb_hash),
-            num_fmts: @numFmts.map { |nf| { num_fmt_id: nf.numFmtId, format_code: nf.formatCode } },
-            cell_xfs: @cellXfs.map(&:to_xlsxrb_hash),
-            xf_entries: @cellXfs.map(&:to_xlsxrb_hash),
-            dxfs: @dxfs.map(&:to_xlsxrb_hash)
+            number_formats: @numFmts.map { |nf| { number_format_id: nf.numFmtId, format_code: nf.formatCode } },
+            cell_formats: @cellXfs.map(&:to_xlsxrb_hash),
+            differential_formats: @dxfs.map(&:to_xlsxrb_hash)
           }
         end
 

@@ -511,6 +511,10 @@ module Xlsxrb
         # : (Datetime dt) -> (Date | DateTime)
         def format_datetime_value: (Datetime dt) -> (Date | DateTime)
 
+        # libxlsxwriter stores a date as its serial number and shows it as one unless the cell has a date format.
+        # : (Date | Time value) -> Numeric
+        def date_serial: (Date | Time value) -> Numeric
+
         # : (untyped breaks) -> Integer
         def count_pagebreaks: (untyped breaks) -> Integer
       end

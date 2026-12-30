@@ -646,4 +646,18 @@ class XlsxrbAdaptersFastExcelTest < Test::Unit::TestCase
     fmt.set_underline(34)
     assert_equal :double_accounting, fmt.to_font_hash[:underline]
   end
+
+  def test_split_panes_match_fast_excel
+    with_tempfile do |path|
+      panes = [::FastExcel, Xlsxrb::Adapters::FastExcel].map do |mod|
+        FileUtils.rm_f(path)
+        wb = mod.open(path)
+        wb.add_worksheet("P").split_panes(15, 8.43)
+        wb.close
+        Zip::File.open(path) { |zip| zip.read("xl/worksheets/sheet1.xml")[/<pane [^>]*>/].scan(/([xy]Split)="([^"]+)"/).to_h }
+      end
+      assert_equal({ "xSplit" => "1350", "ySplit" => "600" }, panes[0])
+      assert_equal panes[0], panes[1]
+    end
+  end
 end

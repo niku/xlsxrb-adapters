@@ -361,6 +361,13 @@ module Xlsxrb
         # : (Hash[untyped, untyped] | Elements::Styles raw_styles) -> Stylesheet
         def self.from_xlsxrb: (Hash[untyped, untyped] | Elements::Styles raw_styles) -> Stylesheet
 
+        # Converts an xlsxrb text rotation in degrees (-90..90) into the raw attribute value RubyXL exposes (0..180).
+        #
+        # @param degrees [Integer, nil]
+        # @return [Integer, nil]
+        # : (Integer? degrees) -> Integer?
+        def self.ooxml_text_rotation: (Integer? degrees) -> Integer?
+
         # Converts an xlsxrb style record (a Hash or an Elements value object) into a Hash.
         #
         # @param record [Hash, #to_h, nil]

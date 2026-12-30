@@ -393,6 +393,10 @@ module Xlsxrb
 
         private
 
+        # RubyXL stores a date as its serial number and shows it as one unless the cell has a date format.
+        # : () -> untyped
+        def value_for_xlsxrb: () -> untyped
+
         # : (untyped formula_expr) -> Formula?
         def normalize_formula: (untyped formula_expr) -> Formula?
       end

@@ -285,6 +285,7 @@ module Xlsxrb
         def each_row_values(type_cast: true, trim_empty_rows: nil, &block)
           return enum_for(:each_row_values, type_cast: type_cast, trim_empty_rows: trim_empty_rows) unless block
 
+          trim_empty_rows = trim_empty_rows? if trim_empty_rows.nil?
           if @stream_sheet && @row_skip.zero?
             @stream_sheet.each_row_values(type_cast: type_cast, trim_empty_rows: trim_empty_rows, &block)
           else
