@@ -1105,9 +1105,12 @@ The Dev Container configuration mounts the sibling `../xlsxrb` repository at `/w
 
 ```json
 "mounts": [
-  "source=${localWorkspaceFolder}/../xlsxrb,target=/workspaces/xlsxrb,type=bind"
+  "source=${localWorkspaceFolder}/../xlsxrb,target=/workspaces/xlsxrb,type=bind",
+  "source=${localWorkspaceFolderBasename}-history,target=/commandhistory,type=volume"
 ]
 ```
+
+Files in `/commandhistory`, such as the shell history, are kept in a named volume and outlive the container.
 
 In CI (`.github/workflows/main.yml`), the sibling `xlsxrb` checkout is pinned to a release tag in the `0.4.x` series (currently `v0.4.0`) so that `bundle install` continues to satisfy the `"~> 0.4.0"` dependency constraint when `xlsxrb` `main` moves to `0.5.0`. Update this tag whenever a new `0.4.x` patch release of `xlsxrb` is published.
 

@@ -1,4 +1,4 @@
-FROM ruby:4.0
+FROM ruby:4.1
 
 ARG USERNAME=vscode
 ARG USER_UID=1000
@@ -20,9 +20,11 @@ RUN apt-get update && apt-get install -y sudo ca-certificates curl git \
     && chmod 0440 /etc/sudoers.d/${USERNAME} \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Pre-create workspace folders and user directories with correct ownership
-RUN mkdir -p /workspaces/xlsxrb-adapters /workspaces/xlsxrb /home/${USERNAME}/.local \
-    && chown -R ${USERNAME}:${USERNAME} /workspaces /home/${USERNAME}
+# Pre-create workspace folders, user directories and the mount point of the history volume with
+# correct ownership. A new volume takes the owner of the folder that it is mounted on.
+RUN mkdir -p /workspaces/xlsxrb-adapters /workspaces/xlsxrb /home/${USERNAME}/.local /commandhistory \
+    && chown -R ${USERNAME}:${USERNAME} /workspaces /home/${USERNAME} /commandhistory
+ENV HISTFILE=/commandhistory/.bash_history PROMPT_COMMAND="history -a"
 
 USER ${USERNAME}
 WORKDIR /workspaces/xlsxrb-adapters

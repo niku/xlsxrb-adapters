@@ -4,8 +4,11 @@
         "dockerfile": "Dockerfile"
     },
     "workspaceFolder": "/workspaces/xlsxrb-adapters",
+    // Files in /commandhistory outlive the container. Another base image makes a new container,
+    // and everything else outside the workspace folders is gone with the old one.
     "mounts": [
-        "source=${localWorkspaceFolder}/../xlsxrb,target=/workspaces/xlsxrb,type=bind"
+        "source=${localWorkspaceFolder}/../xlsxrb,target=/workspaces/xlsxrb,type=bind",
+        "source=${localWorkspaceFolderBasename}-history,target=/commandhistory,type=volume"
     ],
     "customizations": {
         "vscode": {
