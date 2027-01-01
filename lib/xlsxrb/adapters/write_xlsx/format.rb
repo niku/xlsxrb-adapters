@@ -4,6 +4,7 @@
 
 require_relative "constants"
 require_relative "colors"
+require_relative "../value_conversion"
 
 module Xlsxrb
   module Adapters
@@ -270,7 +271,7 @@ module Xlsxrb
         end
 
         def set_size(val)
-          @size = val
+          @size = ValueConversion.number(val)
         end
 
         def set_color(val)

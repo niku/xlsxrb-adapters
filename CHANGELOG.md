@@ -20,6 +20,15 @@ Until 1.0.0, the major and minor version numbers track `xlsxrb`; patch versions 
 ### Fixed
 - `Caxlsx` and `RubyXL`: a flag given as `0`, `"0"`, or `"false"` is off. It was written as on.
 - `WriteXLSX`: write `"group"` as the minimum or the maximum of a sparkline as the type of its axis, and the tab ratio as an integer.
+- `WriteXLSX#conditional_formatting`:
+  - Accept the types `date`, `time`, `text`, and `formula`, the periods of more than one word such as `last 7 days`, `<>`, `1` and `0` for `:stop_if_true`, a cell given by its row and its column, and several ranges such as `"B3:K6,B8:K11"`. They raised `ArgumentError`, and only the first of several ranges was used.
+  - Write the types and the values of color scales and data bars, `:bar_only`, `:icons`, `:icons_only`, and `:reverse_icons`, the formula of a time period, and the rank of 10 that `top` and `bottom` have without a value. Quote a text that is compared with cells.
+  - Write the border, the number format, the strikethrough, the kind of underline, and the fill pattern of a format, and leave out the font size, which Excel does not take in a rule.
+  - `3_symbols` are the symbols without a circle.
+- `WriteXLSX#data_validation`:
+  - Accept a single cell, `any value`, `whole number`, `whole`, `text length`, `<>`, `:show_input`, `:show_error`, and `:other_cells`. A single cell raised `ArgumentError`.
+  - Convert dates and times, and ignore blank cells and show the messages unless an option turns it off, as `write_xlsx` does.
+- `WriteXLSX`: accept `set_page_view`, the options and the images of `set_header` and `set_footer`, the types of `set_custom_property`, and a `String` as a row height, a font size, or a number of pages, which raised errors. Add `set_pagebreak_view` and `paper=`. A row without a height of its own, or with a height of 0, keeps the standard height.
 - `RubyXL.from_xlsxrb`: a date of a workbook that does not hold its style, such as one from `Roo` or `Xsv`, is a `DateTime` with a date format. It was the text of the date.
 - `Xsv`: `#to_xlsxrb` takes a date whose serial number has a part of a day.
 

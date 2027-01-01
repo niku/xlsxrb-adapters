@@ -55,6 +55,9 @@ module Xlsxrb
 
         include Utility::DateTime
 
+        # Maps the type names of #set_custom_property to xlsxrb Symbols.
+        CUSTOM_PROPERTY_TYPES: Hash[String, Symbol]
+
         # Built-in OpenXML number format mappings
         BUILTIN_NUM_FMTS: untyped
 
@@ -261,6 +264,11 @@ module Xlsxrb
         def add_default_worksheet: () -> void
 
         def compile_styles: () -> untyped
+
+        # Returns the type that write_xlsx gives a custom property without one.
+        #
+        # : (untyped value) -> String?
+        def custom_property_type: (untyped value) -> String?
 
         def compile_font_key: (untyped fmt) -> untyped
 

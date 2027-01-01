@@ -11,17 +11,14 @@ module Xlsxrb
 
         include Utility::DateTime
 
-        # Data validation keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
-        XLSXRB_DATA_VALIDATION_KEYS: Array[Symbol]
-
-        # Conditional format keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
-        XLSXRB_CONDITIONAL_FORMAT_KEYS: Array[Symbol]
-
         # Maps the functions of a total row whose names differ to xlsxrb Symbols.
         TOTAL_FUNCTIONS: Hash[String, Symbol]
 
-        # Maps write_xlsx icon set names to canonical xlsxrb Symbols.
-        ICON_STYLE_MAP: Hash[String, Symbol]
+        # The height of a row in Excel, which a file does not give.
+        STANDARD_ROW_HEIGHT: Float
+
+        # Maps the numbers of #set_page_view to the view of xlsxrb and the key of the zoom of that view.
+        PAGE_VIEWS: Hash[Integer, [ Symbol, Symbol ]]
 
         # Record representing a single cell entry in the worksheet
         class CellRecord < Struct[untyped]
@@ -234,10 +231,22 @@ module Xlsxrb
         def add_sparkline: (Hash[Symbol, untyped] options) -> void
 
         # Adds data validation rule
-        def data_validation: (*untyped args) -> untyped
+        #
+        # @example
+        #   worksheet.data_validation("B3", { validate: "integer", criteria: ">", value: 0 })
+        #   worksheet.data_validation(2, 1, 5, 1, { validate: "list", source: %w[open close] })
+        # @return [void]
+        # : (*untyped args) -> void
+        def data_validation: (*untyped args) -> void
 
         # Adds conditional formatting rule
-        def conditional_formatting: (*untyped args) -> untyped
+        #
+        # @example
+        #   worksheet.conditional_formatting("A1:A9", { type: "text", criteria: "containing", value: "foo", format: format })
+        #   worksheet.conditional_formatting("B3:K6,B8:K11", { type: "cell", criteria: ">", value: 50, format: format })
+        # @return [void]
+        # : (*untyped args) -> void
+        def conditional_formatting: (*untyped args) -> void
 
         # Inserts image into worksheet
         def insert_image: (*untyped args) -> untyped
@@ -251,6 +260,8 @@ module Xlsxrb
         def set_portrait: () -> untyped
 
         def set_paper: (untyped paper_size) -> untyped
+
+        alias paper= set_paper
 
         def set_margins: (untyped left, ?untyped right, ?untyped top, ?untyped bottom) -> untyped
 
@@ -306,7 +317,16 @@ module Xlsxrb
 
         def set_v_pagebreaks: (*untyped breaks) -> untyped
 
-        def set_page_view: (?untyped type) -> untyped
+        # @param type [Integer] 0 for the normal view, 1 for the page layout, or 2 for the page break preview.
+        # @return [void]
+        # : (?Integer type) -> void
+        def set_page_view: (?Integer type) -> void
+
+        # Displays the worksheet in the page break preview.
+        #
+        # @return [void]
+        # : () -> void
+        def set_pagebreak_view: () -> void
 
         # Worksheet state and display options
         def hide: () -> untyped
@@ -434,6 +454,11 @@ module Xlsxrb
         # : () -> Hash[Symbol, untyped]?
         def background_image_for_xlsxrb: () -> Hash[Symbol, untyped]?
 
+        # @param path [String]
+        # @return [Hash]
+        # : (String path) -> Hash[Symbol, untyped]
+        def image_file_for_xlsxrb: (String path) -> Hash[Symbol, untyped]
+
         # Excel repairs a file whose header cells differ from the column names of the table.
         #
         # : (Hash[Symbol, untyped] table, Integer row, Integer first_col, Integer last_col) -> void
@@ -457,12 +482,6 @@ module Xlsxrb
         # : (Hash[Symbol, untyped] table, bool header_row) -> Array[Hash[Symbol, untyped]]
         def table_columns_for_xlsxrb: (Hash[Symbol, untyped] table, bool header_row) -> Array[Hash[Symbol, untyped]]
 
-        # @param opts [Hash]
-        # @param defaults [Hash{Symbol => String}] Default color of each option.
-        # @return [Array<String>]
-        # : (Hash[Symbol, untyped] opts, **String defaults) -> Array[String]
-        def color_scale_colors: (Hash[Symbol, untyped] opts, **String defaults) -> Array[String]
-
         def normalize_cell_args: (untyped row, untyped col, untyped value, untyped format) -> untyped
 
         def update_dimensions: (untyped row, untyped col) -> untyped
@@ -485,20 +504,29 @@ module Xlsxrb
         # : (Numeric pixels) -> Numeric
         def pixels_to_width: (Numeric pixels) -> Numeric
 
-        # @param opts [Hash]
-        # @return [Hash]
-        # : (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
-        def normalize_write_xlsx_data_validation: (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
+        # Splits the arguments of a rule into the ranges and the options. The range is given in A1 notation, as the row
+        # and the column of a cell, or as those of the first and the last cell.
+        #
+        # @param args [Array<Object>]
+        # @return [Array(Array<String>, Hash)]
+        # : (Array[untyped] args) -> [Array[String], Hash[Symbol, untyped]]
+        def cell_rule_arguments: (Array[untyped] args) -> [ Array[String], Hash[Symbol, untyped] ]
 
-        # @param val [Object]
-        # @return [Symbol, nil]
-        # : (untyped val) -> Symbol?
-        def normalize_icon_style: (untyped val) -> Symbol?
+        # : (?Integer? r1, ?Integer? c1, ?Integer? r2, ?Integer? c2) -> String
+        def cell_rule_range: (?Integer? r1, ?Integer? c1, ?Integer? r2, ?Integer? c2) -> String
 
-        # @param opts [Hash]
-        # @return [Hash]
-        # : (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
-        def normalize_write_xlsx_conditional_formatting: (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
+        # Returns the cell to which the formulas of a rule refer: the first row and the first column of all ranges.
+        #
+        # : (Array[String] ranges) -> String
+        def first_cell_of: (Array[String] ranges) -> String
+
+        # Keeps the options of a header or a footer that are not its text.
+        #
+        # @param options [Hash{Symbol => untyped}]
+        # @param positions [Hash{Symbol => Symbol}] The xlsxrb position of each image option.
+        # @return [void]
+        # : (Hash[Symbol, untyped] options, Hash[Symbol, Symbol] positions) -> void
+        def header_footer_options: (Hash[Symbol, untyped] options, Hash[Symbol, Symbol] positions) -> void
       end
     end
   end

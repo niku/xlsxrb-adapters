@@ -1,0 +1,143 @@
+# Generated from lib/xlsxrb/adapters/write_xlsx/cell_rules.rb with RBS::Inline
+
+module Xlsxrb
+  module Adapters
+    module Writexlsx
+      # Converts the options of Worksheet#data_validation and Worksheet#conditional_formatting into the ones of xlsxrb.
+      #
+      # Options that already have the name that xlsxrb gives them are kept.
+      module CellRules
+        # Data validation keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
+        DATA_VALIDATION_KEYS: Array[Symbol]
+
+        # Conditional format keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
+        CONDITIONAL_FORMAT_KEYS: Array[Symbol]
+
+        # Maps the words and the signs of a comparison to xlsxrb Symbols.
+        OPERATORS: Hash[String, Symbol]
+
+        # Maps the :validate words to xlsxrb Symbols.
+        VALIDATION_TYPES: Hash[String, Symbol]
+
+        # Maps the :criteria words of a rule on a text to its xlsxrb type.
+        TEXT_RULES: Hash[String, Symbol]
+
+        # Maps the :type words that need no other option to xlsxrb Symbols.
+        PLAIN_RULES: Hash[String, Symbol]
+
+        # The formulas that Excel writes for the rules on a period.
+        TIME_PERIOD_FORMULAS: Hash[Symbol, String]
+
+        # Maps write_xlsx icon set names to canonical xlsxrb Symbols.
+        ICON_STYLES: Hash[String, Symbol]
+
+        # The percentages where the icons of a set change, from the highest icon to the second lowest.
+        ICON_LIMITS: Hash[String, Array[Integer]]
+
+        # Maps the numbers of the fill patterns to the words of xlsxrb. 1 is a solid fill.
+        PATTERNS: Array[Symbol]
+
+        # Strings that Excel reads as a cell, as a number, or as a quoted text in the value of a rule on cells.
+        UNQUOTED_VALUE: Regexp
+
+        # @param opts [Hash] The options of Worksheet#data_validation.
+        # @param date1904 [Boolean] Whether the dates of the workbook count from 1904.
+        # @return [Hash, nil] The options of xlsxrb, or nil if the validation does nothing.
+        # : (Hash[Symbol, untyped] opts, ?date1904: bool) -> Hash[Symbol, untyped]?
+        def self.data_validation: (Hash[Symbol, untyped] opts, ?date1904: bool) -> Hash[Symbol, untyped]?
+
+        # @param opts [Hash] The options of Worksheet#conditional_formatting.
+        # @param start_cell [String] The first cell of the range, to which the formulas of a rule refer.
+        # @param date1904 [Boolean] Whether the dates of the workbook count from 1904.
+        # @return [Hash] The options of xlsxrb.
+        # : (Hash[Symbol, untyped] opts, start_cell: String, ?date1904: bool) -> Hash[Symbol, untyped]
+        def self.conditional_format: (Hash[Symbol, untyped] opts, start_cell: String, ?date1904: bool) -> Hash[Symbol, untyped]
+
+        # @param name [String, Symbol, nil] Name of an icon set.
+        # @return [Symbol, nil]
+        # : (untyped name) -> Symbol?
+        def self.icon_style: (untyped name) -> Symbol?
+
+        # : (untyped criteria) -> Symbol?
+        private def self.operator: (untyped criteria) -> Symbol?
+
+        # Returns the serial number of a date or a time. Like write_xlsx, it takes the Strings with a "T" only.
+        #
+        # : (untyped value, bool date1904) -> untyped
+        private def self.serial: (untyped value, bool date1904) -> untyped
+
+        # : (Hash[Symbol, untyped] opts, bool date1904) -> Hash[Symbol, untyped]
+        private def self.rule_dates: (Hash[Symbol, untyped] opts, bool date1904) -> Hash[Symbol, untyped]
+
+        # : (untyped value) -> String
+        private def self.formula_text: (untyped value) -> String
+
+        # Returns the value of a rule on cells, where a text that is neither a cell nor a number is quoted.
+        #
+        # : (untyped value) -> untyped
+        private def self.cell_value: (untyped value) -> untyped
+
+        # @param quote [Boolean] Whether a value that is a text is quoted. The two ends of a range never are.
+        # : (Hash[Symbol, untyped] opts, Symbol? type, ?quote: bool) -> Hash[Symbol, untyped]
+        private def self.comparison: (Hash[Symbol, untyped] opts, Symbol? type, ?quote: bool) -> Hash[Symbol, untyped]
+
+        # : (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
+        private def self.text_rule: (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
+
+        # : (Hash[Symbol, untyped] opts, String start_cell) -> Hash[Symbol, untyped]
+        private def self.time_period_rule: (Hash[Symbol, untyped] opts, String start_cell) -> Hash[Symbol, untyped]
+
+        # : (Hash[Symbol, untyped] opts, String type) -> Hash[Symbol, untyped]
+        private def self.top_rule: (Hash[Symbol, untyped] opts, String type) -> Hash[Symbol, untyped]
+
+        # : (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
+        private def self.average_rule: (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
+
+        # : (Hash[Symbol, untyped] opts, String type) -> Hash[Symbol, untyped]
+        private def self.color_scale: (Hash[Symbol, untyped] opts, String type) -> Hash[Symbol, untyped]
+
+        # : (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
+        private def self.data_bar: (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
+
+        # Returns the point of a color scale or a data bar.
+        #
+        # : (Hash[Symbol, untyped] opts, Symbol point) -> Hash[Symbol, untyped]
+        private def self.threshold: (Hash[Symbol, untyped] opts, Symbol point) -> Hash[Symbol, untyped]
+
+        # : (untyped type) -> Symbol?
+        private def self.threshold_type: (untyped type) -> Symbol?
+
+        # : (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
+        private def self.icon_set: (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
+
+        # write_xlsx lists the icons from the highest one. The lowest one has no limit.
+        #
+        # : (Array[Hash[Symbol, untyped]] icons, Symbol? style) -> Array[Hash[Symbol, untyped]]
+        private def self.icon_thresholds: (Array[Hash[Symbol, untyped]] icons, Symbol? style) -> Array[Hash[Symbol, untyped]]
+
+        # : (Hash[Symbol, untyped] opts, Hash[Symbol, untyped] given) -> Hash[Symbol, untyped]
+        private def self.validation_flags: (Hash[Symbol, untyped] opts, Hash[Symbol, untyped] given) -> Hash[Symbol, untyped]
+
+        # : (Hash[Symbol, untyped] opts, Hash[Symbol, untyped] given) -> Hash[Symbol, untyped]
+        private def self.validation_messages: (Hash[Symbol, untyped] opts, Hash[Symbol, untyped] given) -> Hash[Symbol, untyped]
+
+        # Returns the format of a rule. Excel takes no size and no name of a font in it.
+        #
+        # : (untyped format, untyped given) -> Hash[Symbol, untyped]
+        private def self.format_options: (untyped format, untyped given) -> Hash[Symbol, untyped]
+
+        # : (untyped format) -> Hash[Symbol, untyped]?
+        private def self.rule_font: (untyped format) -> Hash[Symbol, untyped]?
+
+        # : (untyped format) -> Hash[Symbol, untyped]?
+        private def self.rule_fill: (untyped format) -> Hash[Symbol, untyped]?
+
+        # : (untyped format) -> Hash[Symbol, untyped]?
+        private def self.rule_border: (untyped format) -> Hash[Symbol, untyped]?
+
+        # : (untyped format) -> Hash[Symbol, untyped]?
+        private def self.rule_number_format: (untyped format) -> Hash[Symbol, untyped]?
+      end
+    end
+  end
+end

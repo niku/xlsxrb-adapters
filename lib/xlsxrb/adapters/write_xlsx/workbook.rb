@@ -64,6 +64,11 @@ module Xlsxrb
         include Utility::CellReference
         include Utility::DateTime
 
+        # Maps the type names of #set_custom_property to xlsxrb Symbols.
+        CUSTOM_PROPERTY_TYPES = {
+          "text" => :string, "date" => :date, "number" => :float, "number_int" => :integer, "bool" => :boolean
+        }.freeze #: Hash[String, Symbol]
+
         # Built-in OpenXML number format mappings
         BUILTIN_NUM_FMTS = {
           "0" => 1,
@@ -272,7 +277,13 @@ module Xlsxrb
         # @param type [Symbol, String, nil]
         # @return [void]
         def set_custom_property(name, value, type = nil)
-          @custom_properties << { name: name.to_s, value: value, type: type }
+          type ||= custom_property_type(value)
+          value = case type.to_s
+                  when "number", "number_int" then ValueConversion.number(value)
+                  when "bool" then Utility.ptrue?(value)
+                  else value
+                  end
+          @custom_properties << { name: name.to_s, value: value, type: CUSTOM_PROPERTY_TYPES.fetch(type.to_s, type) }
         end
 
         # Sets window size
@@ -554,6 +565,18 @@ module Xlsxrb
           }
 
           [styles_hash, style_map]
+        end
+
+        # Returns the type that write_xlsx gives a custom property without one.
+        #
+        #: (untyped value) -> String?
+        def custom_property_type(value)
+          return nil unless value.is_a?(String)
+
+          case value
+          when /\A\d+\z/ then "number_int"
+          when /\A[+-]?(?=\d|\.\d)\d*(?:\.\d*)?(?:[Ee][+-]?\d+)?\z/ then "number"
+          end
         end
 
         def compile_font_key(fmt)

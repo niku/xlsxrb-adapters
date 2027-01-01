@@ -9,6 +9,7 @@ require_relative "constants"
 require_relative "colors"
 require_relative "utility"
 require_relative "format"
+require_relative "cell_rules"
 require_relative "chart"
 require_relative "../split_pane_units"
 
@@ -21,51 +22,19 @@ module Xlsxrb
         include Utility::CellReference
         include Utility::DateTime
 
-        # Data validation keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
-        XLSXRB_DATA_VALIDATION_KEYS = %i[
-          type operator formula1 formula2 list allow_blank show_input_message show_error_message
-          hide_drop_down ime_mode prompt_title prompt error_title error error_style
-        ].freeze #: Array[Symbol]
-
-        # Conditional format keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
-        XLSXRB_CONDITIONAL_FORMAT_KEYS = %i[
-          sqref columns rows except_rows type operator formulas priority differential_format differential_format_id
-          font fill fill_color font_color bold italic underline font_name font_size stop_if_true
-          above_average equal_average standard_deviation rank percent bottom text time_period
-          color_scale data_bar icon_set pivot
-        ].freeze #: Array[Symbol]
-
         # Maps the functions of a total row whose names differ to xlsxrb Symbols.
         TOTAL_FUNCTIONS = {
           "countnums" => :count_numbers, "stddev" => :standard_deviation, "var" => :variance
         }.freeze #: Hash[String, Symbol]
 
-        # Maps write_xlsx icon set names to canonical xlsxrb Symbols.
-        ICON_STYLE_MAP = {
-          "3_arrows" => :three_arrows,
-          "3_arrows_gray" => :three_arrows_gray,
-          "3_flags" => :three_flags,
-          "3_traffic_lights" => :three_traffic_lights1,
-          "3_traffic_lights1" => :three_traffic_lights1,
-          "3_traffic_lights_rimmed" => :three_traffic_lights2,
-          "3_traffic_lights2" => :three_traffic_lights2,
-          "3_signs" => :three_signs,
-          "3_symbols_circled" => :three_symbols,
-          "3_symbols" => :three_symbols,
-          "3_symbols_uncircled" => :three_symbols2,
-          "3_symbols2" => :three_symbols2,
-          "4_arrows" => :four_arrows,
-          "4_arrows_gray" => :four_arrows_gray,
-          "4_red_to_black" => :four_red_to_black,
-          "4_ratings" => :four_rating,
-          "4_rating" => :four_rating,
-          "4_traffic_lights" => :four_traffic_lights,
-          "5_arrows" => :five_arrows,
-          "5_arrows_gray" => :five_arrows_gray,
-          "5_ratings" => :five_rating,
-          "5_rating" => :five_rating,
-          "5_quarters" => :five_quarters
-        }.freeze #: Hash[String, Symbol]
+        # The height of a row in Excel, which a file does not give.
+        STANDARD_ROW_HEIGHT = 15.0 #: Float
+
+        # Maps the numbers of #set_page_view to the view of xlsxrb and the key of the zoom of that view.
+        PAGE_VIEWS = {
+          1 => %i[page_layout zoom_scale_page_layout_view],
+          2 => %i[page_break_preview zoom_scale_sheet_layout_view]
+        }.freeze #: Hash[Integer, [Symbol, Symbol]]
 
         # Record representing a single cell entry in the worksheet
         CellRecord = Struct.new(
@@ -131,8 +100,10 @@ module Xlsxrb
           @cond_formats = []
 
           @page_setup = {}
+          @page_view = 0
           @page_margins = { left: 0.7, right: 0.7, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3 }
           @header_footer = {}
+          @header_footer_images = []
           @print_options = {}
           @print_area = nil
           @clean_print_area = nil
@@ -150,7 +121,7 @@ module Xlsxrb
           @hide_zero = false
           @tab_color = nil
           @zoom = nil
-          @default_row_height = 15.0
+          @default_row_height = STANDARD_ROW_HEIGHT
           @leading_zeros = false
 
           @dim_rowmin = nil
@@ -550,22 +521,23 @@ module Xlsxrb
         def set_row(row, *args)
           return unless row
 
-          height = args[0]
+          height = ValueConversion.number(args[0])
           format = args[1]
           hidden = args[2] || 0
           level = args[3] || 0
           collapsed = args[4] || 0
 
           update_dimensions(row, 0)
-          h = height || @default_row_height
-          is_hidden = hidden == 1 || height&.zero?
+          # A height of 0 hides the row, which keeps the default height.
+          is_hidden = [1, true].include?(hidden) || height&.zero?
+          h = height.nil? || height.zero? ? @default_row_height : height
           @formats_used << format if format
           @set_rows[row] = {
             height: h,
             format: format,
             hidden: is_hidden,
-            level: [level.to_i, 7].min,
-            collapsed: collapsed == 1
+            level: level.to_i.clamp(0, 7),
+            collapsed: [1, true].include?(collapsed)
           }
         end
 
@@ -768,57 +740,32 @@ module Xlsxrb
         end
 
         # Adds data validation rule
+        #
+        # @example
+        #   worksheet.data_validation("B3", { validate: "integer", criteria: ">", value: 0 })
+        #   worksheet.data_validation(2, 1, 5, 1, { validate: "list", source: %w[open close] })
+        # @return [void]
+        #: (*untyped args) -> void
         def data_validation(*args)
-          if (row_col_array = row_col_notation(args.first))
-            if row_col_array.size == 4
-              r1, c1, r2, c2 = row_col_array
-              options = args[1]
-            else
-              r1, c1 = row_col_array
-              r2, c2, options = args[1..3]
-            end
-          else
-            r1, c1, r2, c2, options = args
-          end
+          ranges, options = cell_rule_arguments(args)
+          dv = CellRules.data_validation(options, date1904: date_1904?)
+          return unless dv
 
-          opts = options || {}
-          sqref = xl_range(r1, r2, c1, c2)
-          dv = normalize_write_xlsx_data_validation(opts)
-          if defined?(Xlsxrb::DslHelpers) && Xlsxrb::DslHelpers.respond_to?(:normalize_data_validation)
-            normalized_rules = Xlsxrb::DslHelpers.normalize_data_validation(sqref, **dv)
-            @data_validations.concat(normalized_rules)
-          else
-            dv[:sqref] = sqref
-            @data_validations << dv
-          end
+          ranges += options[:other_cells].map { |r1, c1, r2, c2| cell_rule_range(r1, c1, r2, c2) } if options[:other_cells]
+          @data_validations.concat(Xlsxrb::DslHelpers.normalize_data_validation(ranges.join(" "), **dv))
         end
 
         # Adds conditional formatting rule
+        #
+        # @example
+        #   worksheet.conditional_formatting("A1:A9", { type: "text", criteria: "containing", value: "foo", format: format })
+        #   worksheet.conditional_formatting("B3:K6,B8:K11", { type: "cell", criteria: ">", value: 50, format: format })
+        # @return [void]
+        #: (*untyped args) -> void
         def conditional_formatting(*args)
-          if (row_col_array = row_col_notation(args.first))
-            if row_col_array.size == 4
-              r1, c1, r2, c2 = row_col_array
-              options = args[1]
-            else
-              r1, c1 = row_col_array
-              options = args[1]
-              r2 = r1
-              c2 = c1
-            end
-          else
-            r1, c1, r2, c2, options = args
-          end
-
-          opts = options || {}
-          sqref = xl_range(r1, r2, c1, c2)
-          cf = normalize_write_xlsx_conditional_formatting(opts)
-          if defined?(Xlsxrb::DslHelpers) && Xlsxrb::DslHelpers.respond_to?(:normalize_conditional_format)
-            normalized_rules = Xlsxrb::DslHelpers.normalize_conditional_format(sqref, **cf)
-            @cond_formats.concat(normalized_rules)
-          else
-            cf[:sqref] = sqref
-            @cond_formats << cf
-          end
+          ranges, options = cell_rule_arguments(args)
+          cf = CellRules.conditional_format(options, start_cell: first_cell_of(ranges), date1904: date_1904?)
+          @cond_formats.concat(Xlsxrb::DslHelpers.normalize_conditional_format(ranges.join(" "), **cf))
         end
 
         # Inserts image into worksheet
@@ -894,6 +841,8 @@ module Xlsxrb
           @page_setup[:paper_size] = ValueConversion.number(paper_size)
         end
 
+        alias paper= set_paper
+
         def set_margins(left, right = nil, top = nil, bottom = nil)
           @page_margins[:left] = left
           if right.nil? && top.nil? && bottom.nil?
@@ -943,9 +892,9 @@ module Xlsxrb
             options = margin
             margin = nil
           end
-          @header_footer[:odd_header] = string
+          @header_footer[:odd_header] = string.gsub("&[Picture]", "&G")
           @page_margins[:header] = margin if margin
-          @header_footer[:header_options] = options unless options.empty?
+          header_footer_options(options, { image_left: :left_header, image_center: :center_header, image_right: :right_header })
         end
 
         # @param string [String]
@@ -958,9 +907,9 @@ module Xlsxrb
             options = margin
             margin = nil
           end
-          @header_footer[:odd_footer] = string
+          @header_footer[:odd_footer] = string.gsub("&[Picture]", "&G")
           @page_margins[:footer] = margin if margin
-          @header_footer[:footer_options] = options unless options.empty?
+          header_footer_options(options, { image_left: :left_footer, image_center: :center_footer, image_right: :right_footer })
         end
 
         def print_area(*args)
@@ -974,8 +923,8 @@ module Xlsxrb
         end
 
         def fit_to_pages(width = 0, height = 0)
-          @page_setup[:fit_to_width] = width
-          @page_setup[:fit_to_height] = height
+          @page_setup[:fit_to_width] = ValueConversion.number(width)
+          @page_setup[:fit_to_height] = ValueConversion.number(height)
           @page_setup[:fit_to_page] = true
         end
 
@@ -1027,8 +976,19 @@ module Xlsxrb
           @v_breaks.concat(breaks.flatten)
         end
 
+        # @param type [Integer] 0 for the normal view, 1 for the page layout, or 2 for the page break preview.
+        # @return [void]
+        #: (?Integer type) -> void
         def set_page_view(type = 1)
-          @page_setup[:page_view] = type
+          @page_view = type
+        end
+
+        # Displays the worksheet in the page break preview.
+        #
+        # @return [void]
+        #: () -> void
+        def set_pagebreak_view
+          @page_view = 2
         end
 
         # Worksheet state and display options
@@ -1133,13 +1093,14 @@ module Xlsxrb
             end
 
             row_setting = @set_rows[r_idx] || {}
+            height = row_setting[:height]
             elements_rows << Xlsxrb::Elements::Row.new(
               index: r_idx,
               cells: row_cells,
-              height: row_setting[:height],
+              height: height == STANDARD_ROW_HEIGHT && @default_row_height == STANDARD_ROW_HEIGHT ? nil : height,
               hidden: row_setting[:hidden] || false,
               collapsed: row_setting[:collapsed] || false,
-              outline_level: row_setting[:level]
+              outline_level: (row_setting[:level] if row_setting[:level].to_i.positive?)
             )
           end
 
@@ -1227,7 +1188,12 @@ module Xlsxrb
           view_props[:show_row_column_headers] = false if @hide_row_col_headers
           view_props[:show_zeros] = false if @hide_zero
           view_props[:right_to_left] = true if @right_to_left
-          view_props[:zoom_scale] = @zoom if @zoom
+          view, view_zoom = PAGE_VIEWS[@page_view]
+          view_props[:view] = view if view
+          if @zoom
+            view_props[:zoom_scale] = @zoom
+            view_props[view_zoom || :zoom_scale_normal] = @zoom unless @zoom == 100
+          end
           view_props[:tab_selected] = true if @selected
 
           freeze_pane_data = nil
@@ -1330,7 +1296,8 @@ module Xlsxrb
             selection: selection_data,
             sheet_properties: sheet_props.empty? ? nil : sheet_props,
             ignored_errors: ignored_errors_data || [],
-            background_image: background_image_for_xlsxrb
+            background_image: background_image_for_xlsxrb,
+            header_footer_images: @header_footer_images
           )
         end
 
@@ -1539,12 +1506,17 @@ module Xlsxrb
         # @return [Hash, nil]
         #: () -> Hash[Symbol, untyped]?
         def background_image_for_xlsxrb
-          return nil unless @background_image
+          image_file_for_xlsxrb(@background_image) if @background_image
+        end
 
+        # @param path [String]
+        # @return [Hash]
+        #: (String path) -> Hash[Symbol, untyped]
+        def image_file_for_xlsxrb(path)
           {
-            filename: File.basename(@background_image),
-            data: File.binread(@background_image),
-            extension: File.extname(@background_image).delete_prefix(".").downcase
+            filename: File.basename(path),
+            data: File.binread(path),
+            extension: File.extname(path).delete_prefix(".").downcase
           }
         end
 
@@ -1621,16 +1593,6 @@ module Xlsxrb
           end
         end
 
-        # @param opts [Hash]
-        # @param defaults [Hash{Symbol => String}] Default color of each option.
-        # @return [Array<String>]
-        #: (Hash[Symbol, untyped] opts, **String defaults) -> Array[String]
-        def color_scale_colors(opts, **defaults)
-          return opts[:colors].map { |color| Colors.to_hex(color) || color } if opts[:colors]
-
-          defaults.map { |key, default| Colors.to_hex(opts[key]) || opts[key] || default }
-        end
-
         def normalize_cell_args(row, col, value, format)
           if (row_col_array = row_col_notation(row))
             r, c = row_col_array
@@ -1698,173 +1660,55 @@ module Xlsxrb
           end
         end
 
-        # @param opts [Hash]
-        # @return [Hash]
-        #: (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
-        def normalize_write_xlsx_data_validation(opts)
-          dv = opts.slice(*XLSXRB_DATA_VALIDATION_KEYS)
+        # Splits the arguments of a rule into the ranges and the options. The range is given in A1 notation, as the row
+        # and the column of a cell, or as those of the first and the last cell.
+        #
+        # @param args [Array<Object>]
+        # @return [Array(Array<String>, Hash)]
+        #: (Array[untyped] args) -> [Array[String], Hash[Symbol, untyped]]
+        def cell_rule_arguments(args)
+          position = args.take_while { |arg| !arg.respond_to?(:keys) }
+          options = args[position.size]
+          raise WriteXLSXInsufficientArgumentError unless options
 
-          type_map = {
-            "integer" => :whole,
-            "length" => :text_length,
-            "list" => :list,
-            "decimal" => :decimal,
-            "date" => :date,
-            "time" => :time,
-            "custom" => :custom,
-            "any" => :none
-          }
-          if opts[:validate]
-            val_type = opts[:validate].to_s.downcase
-            dv[:type] = type_map[val_type] || ValueConversion.symbol(opts[:validate])
-          end
-
-          op_map = {
-            "between" => :between,
-            "not between" => :not_between,
-            "equal to" => :equal,
-            "==" => :equal,
-            "=" => :equal,
-            "not equal to" => :not_equal,
-            "!=" => :not_equal,
-            "greater than" => :greater_than,
-            ">" => :greater_than,
-            "less than" => :less_than,
-            "<" => :less_than,
-            "greater than or equal to" => :greater_than_or_equal,
-            ">=" => :greater_than_or_equal,
-            "less than or equal to" => :less_than_or_equal,
-            "<=" => :less_than_or_equal
-          }
-          if opts[:criteria]
-            op_key = opts[:criteria].to_s.downcase
-            dv[:operator] = op_map[op_key] || ValueConversion.symbol(opts[:criteria])
-          end
-
-          vals = opts[:value] || opts[:source]
-          if vals.is_a?(Array)
-            dv[:list] = vals
-          elsif !vals.nil? && !dv[:formula1]
-            dv[:formula1] = vals.to_s
-          end
-
-          dv[:formula1] = opts[:minimum].to_s if opts[:minimum] && !dv[:formula1]
-          dv[:formula2] = opts[:maximum].to_s if opts[:maximum] && !dv[:formula2]
-          dv[:allow_blank] = [1, true].include?(opts[:ignore_blank]) unless opts[:ignore_blank].nil?
-          dv[:hide_drop_down] = true if [0, false].include?(opts[:dropdown]) || opts[:show_drop_down] || opts[:show_dropdown] || opts[:hide_drop_down]
-          dv[:ime_mode] = ValueConversion.symbol(opts[:ime_mode] || opts[:imeMode]) if opts[:ime_mode] || opts[:imeMode]
-          dv[:prompt_title] = opts[:input_title].to_s if opts[:input_title] && !dv[:prompt_title]
-          dv[:prompt] = opts[:input_message].to_s if opts[:input_message] && !dv[:prompt]
-          dv[:error_title] = opts[:error_title].to_s if opts[:error_title] && !dv[:error_title]
-          dv[:error] = opts[:error_message].to_s if opts[:error_message] && !dv[:error]
-          dv[:error_style] = ValueConversion.symbol(opts[:error_type]) if opts[:error_type] && !dv[:error_style]
-
-          dv
+          first, *rest = position
+          cells = first.is_a?(String) ? first.delete_prefix("=").split(",").map { |ref| row_col_notation(ref) || [] } : [[first]]
+          cells[0] = cells.fetch(0, []) + rest
+          [cells.map { |cell| cell_rule_range(*cell) }, options]
         end
 
-        # @param val [Object]
-        # @return [Symbol, nil]
-        #: (untyped val) -> Symbol?
-        def normalize_icon_style(val)
-          return nil if val.nil?
+        #: (?Integer? r1, ?Integer? c1, ?Integer? r2, ?Integer? c2) -> String
+        def cell_rule_range(r1 = nil, c1 = nil, r2 = nil, c2 = nil)
+          raise WriteXLSXInsufficientArgumentError unless r1 && c1
 
-          key = val.to_s.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase
-          ICON_STYLE_MAP[key] || key.to_sym
+          rows = [r1, r2 || r1].minmax
+          cols = [c1, c2 || c1].minmax
+          xl_range(rows[0], rows[1], cols[0], cols[1])
         end
 
-        # @param opts [Hash]
-        # @return [Hash]
-        #: (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
-        def normalize_write_xlsx_conditional_formatting(opts)
-          cf = opts.dup
-          cf[:differential_format] = opts[:dxf] if opts[:dxf]
+        # Returns the cell to which the formulas of a rule refer: the first row and the first column of all ranges.
+        #
+        #: (Array[String] ranges) -> String
+        def first_cell_of(ranges)
+          cells = ranges.map { |range| xl_cell_to_rowcol(range[/\A[^:]+/]) }
+          xl_rowcol_to_cell(cells.map(&:first).min, cells.map { |cell| cell[1] }.min)
+        end
 
-          type_str = opts[:type]&.to_s
-          if opts[:type]
-            case type_str
-            when "cell" then cf[:type] = :cell_is
-            when "time_period"
-              cf[:type] = :time_period
-              cf[:time_period] = ValueConversion.symbol(opts[:criteria]) if opts[:criteria]
-            when "duplicate" then cf[:type] = :duplicate_values
-            when "unique" then cf[:type] = :unique_values
-            when "top", "bottom"
-              cf[:type] = :top10
-              cf[:bottom] = true if type_str == "bottom"
-              cf[:rank] = opts[:value].to_i if opts[:value]
-              cf[:percent] = true if opts[:criteria].to_s.include?("%")
-            when "average"
-              cf[:type] = :above_average
-              crit = opts[:criteria].to_s.downcase
-              if crit.include?("below")
-                cf[:above_average] = false
-              elsif crit.include?("above")
-                cf[:above_average] = true
-              end
-              cf[:equal_average] = true if crit.include?("equal")
-              cf[:standard_deviation] = ::Regexp.last_match(1).to_i if crit =~ /(\d+)\s*std\s*dev/
-            when "blanks" then cf[:type] = :contains_blanks
-            when "no_blanks" then cf[:type] = :not_contains_blanks
-            when "errors" then cf[:type] = :contains_errors
-            when "no_errors" then cf[:type] = :not_contains_errors
-            when "2_color_scale"
-              cf[:type] = :color_scale
-              cf[:color_scale] = { colors: color_scale_colors(opts, min_color: "FF7128", max_color: "FFEF9C") }
-            when "3_color_scale"
-              cf[:type] = :color_scale
-              cf[:color_scale] = {
-                thresholds: [{ type: :min }, { type: :percentile, value: 50 }, { type: :max }],
-                colors: color_scale_colors(opts, min_color: "F8696B", mid_color: "FFEB84", max_color: "63BE7B")
-              }
-            when "icon_set"
-              cf[:type] = :icon_set
-              cf[:icon_set] = { icon_style: normalize_icon_style(opts[:icon_style]) }.compact
-            when "data_bar"
-              cf[:type] = :data_bar
-              cf[:data_bar] ||= { color: Colors.to_hex(opts[:bar_color] || opts[:color]) || "638EC6" }
-            else
-              cf[:type] = ValueConversion.symbol(opts[:type])
-            end
+        # Keeps the options of a header or a footer that are not its text.
+        #
+        # @param options [Hash{Symbol => untyped}]
+        # @param positions [Hash{Symbol => Symbol}] The xlsxrb position of each image option.
+        # @return [void]
+        #: (Hash[Symbol, untyped] options, Hash[Symbol, Symbol] positions) -> void
+        def header_footer_options(options, positions)
+          { align_with_margins: :align_with_margins, scale_with_doc: :scale_with_document }.each do |option, key|
+            @header_footer[key] = Utility.ptrue?(options[option]) unless options[option].nil?
           end
-
-          op_map = {
-            "between" => :between,
-            "not between" => :not_between,
-            "equal to" => :equal,
-            "==" => :equal,
-            "=" => :equal,
-            "not equal to" => :not_equal,
-            "!=" => :not_equal,
-            "greater than" => :greater_than,
-            ">" => :greater_than,
-            "less than" => :less_than,
-            "<" => :less_than,
-            "greater than or equal to" => :greater_than_or_equal,
-            ">=" => :greater_than_or_equal,
-            "less than or equal to" => :less_than_or_equal,
-            "<=" => :less_than_or_equal
-          }
-          if opts[:criteria] && !%w[time_period top bottom average].include?(type_str)
-            op_key = opts[:criteria].to_s.downcase
-            cf[:operator] = op_map[op_key] || ValueConversion.symbol(opts[:criteria])
+          @header_footer_images.reject! { |image| positions.value?(image[:position]) }
+          positions.each do |option, position|
+            path = options[option]
+            @header_footer_images << { position: position, **image_file_for_xlsxrb(path) } if path
           end
-
-          first_formula = opts[:formula] || opts[:value] || opts[:minimum]
-          cf[:formulas] ||= [first_formula, opts[:formula2] || opts[:maximum]].compact.map(&:to_s) if first_formula
-
-          fmt = opts[:format]
-          if fmt
-            font_color = fmt.font_color ? Colors.to_hex(fmt.font_color) : nil
-            cf[:font_color] = font_color if font_color
-            fill_color = Colors.to_hex(fmt.bg_color || fmt.fg_color)
-            cf[:fill_color] = fill_color if fill_color
-            cf[:bold] = true if fmt.bold?
-            cf[:italic] = true if fmt.italic?
-            cf[:underline] = true if fmt.underline?
-            cf[:font_size] = fmt.size if fmt.size
-          end
-
-          cf.slice(*XLSXRB_CONDITIONAL_FORMAT_KEYS)
         end
       end
     end
