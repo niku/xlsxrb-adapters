@@ -614,4 +614,64 @@ class XlsxrbAdaptersCaxlsxFeaturesTest < Test::Unit::TestCase
       assert_equal parts[0], parts[1]
     end
   end
+
+  def test_flags_take_the_spellings_of_caxlsx
+    with_tempfile do |path|
+      { 0 => false, "false" => false, 1 => true, "true" => true }.each do |given, flag|
+        pkg = Xlsxrb::Adapters::Caxlsx::Package.new
+        pkg.workbook.add_worksheet(name: "S") do |ws|
+          ws.add_row [1, 2]
+          ws.sheet_view.show_grid_lines = given
+          ws.sheet_protection.format_cells = given
+          ws.add_data_validation("A1", type: :list, formula1: "1,2", allowBlank: given, hideDropDown: given)
+          ws.add_conditional_formatting("A1:A2", type: :aboveAverage, aboveAverage: given, stopIfTrue: given, priority: 1)
+        end
+        pkg.serialize(path)
+
+        sheet = Xlsxrb.load(path).sheet(0)
+        assert_equal flag, sheet.sheet_view.to_h.fetch(:show_grid_lines, true), given.inspect
+        assert_equal flag, sheet.data_validations.first.to_h.fetch(:allow_blank, false), given.inspect
+        assert_equal flag, sheet.data_validations.first.to_h.fetch(:hide_drop_down, false), given.inspect
+        assert_equal flag, sheet.conditional_formats.first.to_h.fetch(:stop_if_true, false), given.inspect
+        assert_equal flag, sheet.conditional_formats.first.to_h.fetch(:above_average, true), given.inspect
+        xml = Zip::File.open(path) { |zip| zip.read("xl/worksheets/sheet1.xml") }
+        assert_equal !flag, xml.include?('formatCells="0"'), given.inspect
+      end
+    end
+  end
+
+  def test_words_of_the_file_become_symbols
+    pkg = Xlsxrb::Adapters::Caxlsx::Package.new
+    ws = pkg.workbook.add_worksheet(name: "S")
+    ws.add_row [1, 2]
+    ws.add_data_validation("A1", type: :textLength, operator: :greaterThan, formula1: "1", errorStyle: :warning, imeMode: "fullKatakana")
+    ws.add_conditional_formatting("A1:A2", type: :timePeriod, timePeriod: :last7Days, formula: "1", priority: 1)
+    ws.add_conditional_formatting("B1:B2", type: :iconSet, icon_set: Xlsxrb::Adapters::Caxlsx::IconSet.new(iconSet: "4RedToBlack"), priority: 2)
+
+    sheet = pkg.workbook.to_xlsxrb.sheets.first
+    validation = sheet.data_validations.first.to_h
+    assert_equal %i[text_length greater_than warning full_katakana], validation.values_at(:type, :operator, :error_style, :ime_mode)
+    period, icons = sheet.conditional_formats.map(&:to_h)
+    assert_equal %i[time_period last7_days], period.values_at(:type, :time_period)
+    assert_equal :four_red_to_black, icons.dig(:icon_set, :icon_style)
+  end
+
+  def test_merge_of_one_cell_and_pane_without_rows_or_columns_are_left_out
+    with_tempfile do |path|
+      pkg = Xlsxrb::Adapters::Caxlsx::Package.new
+      pkg.workbook.add_worksheet(name: "S") do |ws|
+        ws.add_row [1, 2]
+        ws.merge_cells "A1:A1"
+        ws.merge_cells "$B$1:$B$1"
+        ws.merge_cells "A2:B2"
+        ws.sheet_view.pane { |pane| pane.state = :frozen }
+        assert_equal %w[A1:A1 $B$1:$B$1 A2:B2], ws.merged_cells
+      end
+      pkg.serialize(path)
+
+      sheet = Xlsxrb.load(path).sheet(0)
+      assert_equal %w[A2:B2], sheet.merged_cells.map(&:to_s)
+      assert_nil sheet.freeze_pane
+    end
+  end
 end

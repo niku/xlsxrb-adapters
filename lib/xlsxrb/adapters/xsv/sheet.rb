@@ -261,6 +261,8 @@ module Xlsxrb
               row_data.each_with_index do |val, c_idx|
                 next if val.nil?
 
+                # A date that is read from a serial number with a time keeps the time, which a cell with a date has not.
+                val = Date.jd(val.jd) if val.instance_of?(Date)
                 cells << Elements::Cell.new(row_index: r_idx, column_index: c_idx, value: val, date1904: date1904?)
               end
               rows << Elements::Row.new(index: r_idx, cells: cells)

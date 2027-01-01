@@ -667,6 +667,11 @@ module Xlsxrb
 
         private
 
+        # @param protected [Object] Flag of SheetProtection, which is true for what the protection forbids.
+        # @return [Boolean, nil] Flag of xlsxrb, which is true for what the protection allows.
+        # : (untyped protected) -> bool?
+        def allowed_by_protection: (untyped protected) -> bool?
+
         # @return [Symbol, String]
         # : () -> (Symbol | String)
         def xml_space: () -> (Symbol | String)

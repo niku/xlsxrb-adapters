@@ -17,6 +17,9 @@ module Xlsxrb
         # Conditional format keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
         XLSXRB_CONDITIONAL_FORMAT_KEYS: Array[Symbol]
 
+        # Maps the functions of a total row whose names differ to xlsxrb Symbols.
+        TOTAL_FUNCTIONS: Hash[String, Symbol]
+
         # Maps write_xlsx icon set names to canonical xlsxrb Symbols.
         ICON_STYLE_MAP: Hash[String, Symbol]
 
@@ -443,6 +446,11 @@ module Xlsxrb
         # : (Hash[Symbol, untyped] table) -> Hash[Symbol, untyped]
         def table_for_xlsxrb: (Hash[Symbol, untyped] table) -> Hash[Symbol, untyped]
 
+        # @param param [Hash] Options of add_sparkline, where :min and :max are a number or "group".
+        # @return [Hash]
+        # : (Hash[Symbol, untyped] param) -> Hash[Symbol, untyped]
+        def sparkline_axis_for_xlsxrb: (Hash[Symbol, untyped] param) -> Hash[Symbol, untyped]
+
         # @param table [Hash]
         # @param header_row [Boolean]
         # @return [Array<Hash>]
@@ -481,11 +489,6 @@ module Xlsxrb
         # @return [Hash]
         # : (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
         def normalize_write_xlsx_data_validation: (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
-
-        # @param val [Object]
-        # @return [Symbol, nil]
-        # : (untyped val) -> Symbol?
-        def normalize_ooxml_enum: (untyped val) -> Symbol?
 
         # @param val [Object]
         # @return [Symbol, nil]

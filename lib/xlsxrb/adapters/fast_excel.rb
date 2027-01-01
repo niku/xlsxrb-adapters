@@ -8,6 +8,7 @@ begin
 rescue LoadError
   nil
 end
+require_relative "value_conversion"
 require_relative "fast_excel/constants"
 require_relative "fast_excel/formula"
 require_relative "fast_excel/url"

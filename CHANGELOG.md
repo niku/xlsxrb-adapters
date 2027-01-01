@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Until 1.0.0, the major and minor version numbers track `xlsxrb`; patch versions are used for changes in `xlsxrb-adapters` itself.
 
+## [0.5.0] - 2027-01-01
+
+### Changed
+- Set version to `0.5.0` to align major and minor versions with `xlsxrb` `0.5.x`.
+- Constrain the `xlsxrb` dependency in `xlsxrb-adapters.gemspec` to `"~> 0.5.0"` (`>= 0.5.0`, `< 0.6`).
+- Support `xlsxrb` `0.5.0` breaking changes across adapters:
+  - Convert the words, flags, and numbers that the original gems accept, such as `"greaterThan"`, `0`, and `"1.5"`, into the Symbols, `true` and `false`, and numbers that `xlsxrb` takes. The adapters accept the same values as before.
+  - Leave out a merge of a single cell and a frozen pane without a row or a column, which `xlsxrb` refuses and which change nothing in Excel.
+  - Use `Xlsxrb.format_value` in `Roo` and `differential_format` for the `:dxf` option of `WriteXLSX`.
+- The Hashes of `RubyXL::Worksheet#sheet_views`, `#sheet_format_pr`, and `#sheet_properties`, which have the keys of `xlsxrb`, take only the values that `xlsxrb` takes, such as `true` in place of `1`.
+- `Caxlsx`, `WriteXLSX`, and `RubyXL` raise `ArgumentError` for a word that Excel does not know, such as an unknown `imeMode`, when the workbook is converted.
+
+### Fixed
+- `Caxlsx` and `RubyXL`: a flag given as `0`, `"0"`, or `"false"` is off. It was written as on.
+- `WriteXLSX`: write `"group"` as the minimum or the maximum of a sparkline as the type of its axis, and the tab ratio as an integer.
+- `RubyXL.from_xlsxrb`: a date of a workbook that does not hold its style, such as one from `Roo` or `Xsv`, is a `DateTime` with a date format. It was the text of the date.
+- `Xsv`: `#to_xlsxrb` takes a date whose serial number has a part of a day.
+
 ## [0.4.0] - 2026-12-30
 
 ### Changed

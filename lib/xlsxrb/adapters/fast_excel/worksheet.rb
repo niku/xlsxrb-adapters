@@ -860,16 +860,10 @@ module Xlsxrb
             )
           end
 
-          merged_cells_data = @merged_ranges unless @merged_ranges.empty?
+          merged_cells_data = ValueConversion.merged_ranges(@merged_ranges) unless @merged_ranges.empty?
           auto_filter_data = @autofilter_range
 
-          freeze_pane_data = if @freeze_panes
-                               {
-                                 column: @freeze_panes[:col],
-                                 row: @freeze_panes[:row],
-                                 state: :frozen
-                               }
-                             end
+          freeze_pane_data = (ValueConversion.freeze_pane({ column: @freeze_panes[:col], row: @freeze_panes[:row], state: :frozen }) if @freeze_panes)
           split_pane_data = if !@freeze_panes && @split_panes
                               {
                                 x_split: SplitPaneUnits.horizontal_points(@split_panes[:horizontal]),

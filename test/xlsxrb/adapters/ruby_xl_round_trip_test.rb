@@ -425,4 +425,51 @@ class XlsxrbAdaptersRubyXLRoundTripTest < Test::Unit::TestCase
       assert_equal ::RubyXL::Parser.parse(path)[0][0][0].text_rotation, Xlsxrb::Adapters::RubyXL::Parser.parse(path)[0][0][0].text_rotation
     end
   end
+
+  def test_words_and_flags_of_the_file_are_taken
+    wb = Xlsxrb::Adapters::RubyXL::Workbook.new
+    ws = wb[0]
+    ws.add_cell(0, 0, 1)
+    ws.data_validations = [{ type: "textLength", operator: "notBetween", sqref: "A1", formula1: "1", formula2: "2", allow_blank: 0, error_style: "warning" }]
+    ws.data_validations << { type: "list", sqref: "B1", formula1: '"a,b"' }
+    ws.conditional_formatting = [{ sqref: "A1:A5", type: "aboveAverage", above_average: 0, stop_if_true: "1", priority: 1 }]
+    assert_equal "notBetween", ws.data_validations.first.operator
+
+    sheet = Xlsxrb.load(StringIO.new(wb.stream.string)).sheet(0)
+    first, second = sheet.data_validations.map(&:to_h)
+    assert_equal %i[text_length not_between warning], first.values_at(:type, :operator, :error_style)
+    assert_equal false, first.fetch(:allow_blank, false)
+    assert_equal :list, second[:type]
+    format = sheet.conditional_formats.first.to_h
+    assert_equal [:above_average, false, true], format.values_at(:type, :above_average, :stop_if_true)
+  end
+
+  def test_a_file_with_a_pane_and_a_merge_that_do_nothing
+    with_tempfile do |path|
+      Xlsxrb.write(path) { |w| w.sheet("S") { |s| s.row([1, 2]) } }
+      Zip::File.open(path) do |zip|
+        xml = zip.read("xl/worksheets/sheet1.xml").sub(%r{<sheetViews>.*?</sheetViews>}m, "")
+        xml = xml.sub("<sheetData>", '<sheetViews><sheetView workbookViewId="0"><pane state="frozen" topLeftCell="A1"/></sheetView></sheetViews><sheetData>')
+        xml = xml.sub("</sheetData>", '</sheetData><mergeCells count="1"><mergeCell ref="A1"/></mergeCells>')
+        zip.get_output_stream("xl/worksheets/sheet1.xml") { |io| io.write(xml) }
+      end
+
+      wb = Xlsxrb::Adapters::RubyXL::Parser.parse(path)
+      sheet = Xlsxrb.load(StringIO.new(wb.stream.string)).sheet(0)
+      assert_nil sheet.freeze_pane
+      assert_equal [], sheet.merged_cells.to_a
+      assert_equal 2, sheet.rows.first.cells[1].value
+    end
+  end
+
+  def test_dates_of_a_workbook_without_their_style
+    cells = [Date.new(2026, 1, 2), Time.utc(2026, 1, 2, 3, 4, 5), 5].each_with_index.map { |value, index| Xlsxrb::Elements::Cell.new(row_index: 0, column_index: index, value: value) }
+    sheet = Xlsxrb::Elements::Worksheet.new(name: "S", rows: [Xlsxrb::Elements::Row.new(index: 0, cells: cells)])
+    wb = Xlsxrb::Adapters::RubyXL::Workbook.from_xlsxrb(Xlsxrb::Elements::Workbook.new(sheets: [sheet]))
+    assert_equal [DateTime.new(2026, 1, 2), DateTime.new(2026, 1, 2, 3, 4, 5), 5], wb[0][0].cells.map(&:value)
+
+    written = Xlsxrb.load(StringIO.new(wb.stream.string)).sheet(0).rows.first.cells
+    assert_equal Date.new(2026, 1, 2), written[0].typed_value
+    assert_equal 5, written[2].typed_value
+  end
 end

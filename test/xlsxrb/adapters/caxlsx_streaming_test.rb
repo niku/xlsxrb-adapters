@@ -134,4 +134,27 @@ class XlsxrbAdaptersCaxlsxStreamingTest < Test::Unit::TestCase
       assert_equal 3, scale.dig(:color_scale, :colors).size
     end
   end
+
+  def test_streaming_takes_the_words_and_flags_of_caxlsx
+    with_tempfile do |path|
+      Xlsxrb::Adapters::Caxlsx::StreamingPackage.open(path) do |pkg|
+        pkg.workbook.add_worksheet(name: "S") do |ws|
+          ws.add_row [1, 2]
+          ws.merge_cells "A1:A1"
+          ws.merge_cells "A2:B2"
+          ws.add_data_validation("A1", type: "textLength", operator: "greaterThan", formula1: "1", allowBlank: 0, showErrorMessage: "1")
+          ws.add_conditional_formatting("A1:A9", type: "cellIs", operator: "lessThan", formula: "5", stopIfTrue: 0)
+        end
+      end
+
+      sheet = Xlsxrb.load(path).sheet(0)
+      assert_equal %w[A2:B2], sheet.merged_cells.map(&:to_s)
+      validation = sheet.data_validations.first.to_h
+      assert_equal %i[text_length greater_than], validation.values_at(:type, :operator)
+      assert_equal [false, true], [validation.fetch(:allow_blank, false), validation[:show_error_message]]
+      format = sheet.conditional_formats.first.to_h
+      assert_equal :less_than, format[:operator]
+      assert_equal false, format.fetch(:stop_if_true, false)
+    end
+  end
 end

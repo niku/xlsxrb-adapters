@@ -1195,7 +1195,7 @@ module Xlsxrb
             row.to_xlsxrb(r_idx)
           end
 
-          merged_cells_data = merged_cells.to_a if @merged_cells && !@merged_cells.empty?
+          merged_cells_data = ValueConversion.merged_ranges(merged_cells.to_a) if @merged_cells && !@merged_cells.empty?
           auto_filter_data = auto_filter.range if @auto_filter&.range
 
           page_margins_data = if @page_margins
@@ -1221,17 +1221,17 @@ module Xlsxrb
 
           print_options_data = if @print_options
                                  {
-                                   grid_lines: @print_options.grid_lines,
-                                   headings: @print_options.headings,
-                                   horizontal_centered: @print_options.horizontal_centered,
-                                   vertical_centered: @print_options.vertical_centered
+                                   grid_lines: ValueConversion.flag(@print_options.grid_lines),
+                                   headings: ValueConversion.flag(@print_options.headings),
+                                   horizontal_centered: ValueConversion.flag(@print_options.horizontal_centered),
+                                   vertical_centered: ValueConversion.flag(@print_options.vertical_centered)
                                  }.compact
                                end
 
           header_footer_data = if @header_footer
                                  {
-                                   different_first: @header_footer.different_first,
-                                   different_odd_even: @header_footer.different_odd_even,
+                                   different_first: ValueConversion.flag(@header_footer.different_first),
+                                   different_odd_even: ValueConversion.flag(@header_footer.different_odd_even),
                                    odd_header: @header_footer.odd_header,
                                    odd_footer: @header_footer.odd_footer,
                                    even_header: @header_footer.even_header,
@@ -1244,22 +1244,22 @@ module Xlsxrb
           sheet_protection_data = if @sheet_protection
                                     sp = @sheet_protection
                                     {
-                                      sheet: sp.sheet,
-                                      allow_objects: sp.objects.nil? ? nil : !sp.objects,
-                                      allow_scenarios: sp.scenarios.nil? ? nil : !sp.scenarios,
-                                      allow_format_cells: sp.format_cells.nil? ? nil : !sp.format_cells,
-                                      allow_format_columns: sp.format_columns.nil? ? nil : !sp.format_columns,
-                                      allow_format_rows: sp.format_rows.nil? ? nil : !sp.format_rows,
-                                      allow_insert_columns: sp.insert_columns.nil? ? nil : !sp.insert_columns,
-                                      allow_insert_rows: sp.insert_rows.nil? ? nil : !sp.insert_rows,
-                                      allow_insert_hyperlinks: sp.insert_hyperlinks.nil? ? nil : !sp.insert_hyperlinks,
-                                      allow_delete_columns: sp.delete_columns.nil? ? nil : !sp.delete_columns,
-                                      allow_delete_rows: sp.delete_rows.nil? ? nil : !sp.delete_rows,
-                                      allow_select_locked_cells: sp.select_locked_cells.nil? ? nil : !sp.select_locked_cells,
-                                      allow_sort: sp.sort.nil? ? nil : !sp.sort,
-                                      allow_auto_filter: sp.auto_filter.nil? ? nil : !sp.auto_filter,
-                                      allow_pivot_tables: sp.pivot_tables.nil? ? nil : !sp.pivot_tables,
-                                      allow_select_unlocked_cells: sp.select_unlocked_cells.nil? ? nil : !sp.select_unlocked_cells,
+                                      sheet: ValueConversion.flag(sp.sheet),
+                                      allow_objects: allowed_by_protection(sp.objects),
+                                      allow_scenarios: allowed_by_protection(sp.scenarios),
+                                      allow_format_cells: allowed_by_protection(sp.format_cells),
+                                      allow_format_columns: allowed_by_protection(sp.format_columns),
+                                      allow_format_rows: allowed_by_protection(sp.format_rows),
+                                      allow_insert_columns: allowed_by_protection(sp.insert_columns),
+                                      allow_insert_rows: allowed_by_protection(sp.insert_rows),
+                                      allow_insert_hyperlinks: allowed_by_protection(sp.insert_hyperlinks),
+                                      allow_delete_columns: allowed_by_protection(sp.delete_columns),
+                                      allow_delete_rows: allowed_by_protection(sp.delete_rows),
+                                      allow_select_locked_cells: allowed_by_protection(sp.select_locked_cells),
+                                      allow_sort: allowed_by_protection(sp.sort),
+                                      allow_auto_filter: allowed_by_protection(sp.auto_filter),
+                                      allow_pivot_tables: allowed_by_protection(sp.pivot_tables),
+                                      allow_select_unlocked_cells: allowed_by_protection(sp.select_unlocked_cells),
                                       legacy_password_hash: sp.password
                                     }.compact
                                   end
@@ -1270,12 +1270,12 @@ module Xlsxrb
           selection_data = nil
           if @sheet_view
             sheet_view_data = {
-              show_grid_lines: @sheet_view.show_grid_lines,
-              show_row_column_headers: @sheet_view.show_row_col_headers,
-              show_ruler: @sheet_view.show_ruler,
-              show_outline_symbols: @sheet_view.show_outline_symbols,
+              show_grid_lines: ValueConversion.flag(@sheet_view.show_grid_lines),
+              show_row_column_headers: ValueConversion.flag(@sheet_view.show_row_col_headers),
+              show_ruler: ValueConversion.flag(@sheet_view.show_ruler),
+              show_outline_symbols: ValueConversion.flag(@sheet_view.show_outline_symbols),
               view: @sheet_view.view,
-              tab_selected: @sheet_view.tab_selected,
+              tab_selected: ValueConversion.flag(@sheet_view.tab_selected),
               zoom_scale: @sheet_view.zoom_scale
             }.compact
             pane = @sheet_view.instance_variable_get(:@pane)
@@ -1285,23 +1285,23 @@ module Xlsxrb
                   x_split: pane.x_split && (pane.x_split / 20.0),
                   y_split: pane.y_split && (pane.y_split / 20.0),
                   top_left_cell: pane.top_left_cell,
-                  active_pane: pane.active_pane,
-                  state: pane.state
+                  active_pane: ValueConversion.symbol(pane.active_pane),
+                  state: ValueConversion.symbol(pane.state)
                 }.compact
               else
-                freeze_pane_data = {
+                freeze_pane_data = ValueConversion.freeze_pane({
                   column: pane.x_split,
                   row: pane.y_split,
                   top_left_cell: pane.top_left_cell,
-                  active_pane: pane.active_pane,
-                  state: pane.state
-                }.compact
+                  active_pane: ValueConversion.symbol(pane.active_pane),
+                  state: ValueConversion.symbol(pane.state)
+                }.compact)
               end
             end
             if @sheet_view.selections && !@sheet_view.selections.empty?
               selection_data = @sheet_view.selections.each_value.map do |sel|
                 {
-                  pane: sel.pane,
+                  pane: ValueConversion.symbol(sel.pane),
                   active_cell: sel.active_cell,
                   active_cell_id: sel.active_cell_id,
                   sqref: sel.sqref
@@ -1322,14 +1322,14 @@ module Xlsxrb
                           sqref: dv.sqref,
                           formula1: dv.formula1,
                           formula2: dv.formula2,
-                          type: dv.type,
-                          operator: dv.operator,
-                          allow_blank: dv.allowBlank,
-                          show_input_message: dv.showInputMessage,
-                          show_error_message: dv.showErrorMessage,
-                          hide_drop_down: dv.showDropDown,
-                          ime_mode: (dv.respond_to?(:imeMode) ? dv.imeMode : nil),
-                          error_style: dv.errorStyle,
+                          type: ValueConversion.symbol(dv.type),
+                          operator: ValueConversion.symbol(dv.operator),
+                          allow_blank: ValueConversion.flag(dv.allowBlank),
+                          show_input_message: ValueConversion.flag(dv.showInputMessage),
+                          show_error_message: ValueConversion.flag(dv.showErrorMessage),
+                          hide_drop_down: ValueConversion.flag(dv.showDropDown),
+                          ime_mode: ValueConversion.symbol(dv.imeMode),
+                          error_style: ValueConversion.symbol(dv.errorStyle),
                           error_title: dv.errorTitle,
                           error: dv.error,
                           prompt_title: dv.promptTitle,
@@ -1395,11 +1395,11 @@ module Xlsxrb
                             index: [(col.min || 1) - 1, 0].max,
                             end_index: [(col.max || col.min || 1) - 1, 0].max,
                             width: col.width,
-                            hidden: col.hidden || false,
+                            hidden: ValueConversion.flag(col.hidden) || false,
                             outline_level: col.outline_level,
                             custom_width: col.custom_width || false,
                             best_fit: col.best_fit || false,
-                            collapsed: col.collapsed || false,
+                            collapsed: ValueConversion.flag(col.collapsed) || false,
                             style_index: col_style,
                             unmapped_data: col_unmapped
                           )
@@ -1420,16 +1420,16 @@ module Xlsxrb
           if @sheet_pr
             sheet_props[:code_name] = @sheet_pr.code_name if @sheet_pr.code_name
             sheet_props[:tab_color] = @sheet_pr.tab_color.rgb if @sheet_pr.tab_color&.rgb
-            sheet_props[:fit_to_page] = @sheet_pr.page_setup_pr.fit_to_page if @sheet_pr.page_setup_pr && !@sheet_pr.page_setup_pr.fit_to_page.nil?
+            sheet_props[:fit_to_page] = ValueConversion.flag(@sheet_pr.page_setup_pr.fit_to_page) if @sheet_pr.page_setup_pr && !@sheet_pr.page_setup_pr.fit_to_page.nil?
           end
           sheet_props[:fit_to_page] = true if fit_to_page?
           outline_source = @sheet_pr&.instance_variable_get(:@outline_pr) || @outline_pr
           if outline_source
-            sheet_props[:summary_below] = outline_source.summary_below unless outline_source.summary_below.nil?
-            sheet_props[:summary_right] = outline_source.summary_right unless outline_source.summary_right.nil?
-            sheet_props[:apply_styles] = outline_source.apply_styles unless outline_source.apply_styles.nil?
+            sheet_props[:summary_below] = ValueConversion.flag(outline_source.summary_below) unless outline_source.summary_below.nil?
+            sheet_props[:summary_right] = ValueConversion.flag(outline_source.summary_right) unless outline_source.summary_right.nil?
+            sheet_props[:apply_styles] = ValueConversion.flag(outline_source.apply_styles) unless outline_source.apply_styles.nil?
           end
-          sheet_props[:show_outline_symbols] = @sheet_view.show_outline_symbols if @sheet_view&.show_outline_symbols
+          sheet_props[:show_outline_symbols] = true if ValueConversion.flag(@sheet_view&.show_outline_symbols)
 
           Xlsxrb::Elements::Worksheet.new(
             name: Caxlsx.coder.decode(name),
@@ -1465,6 +1465,13 @@ module Xlsxrb
         # @param xlsxrb_sheet [Xlsxrb::Elements::Worksheet]
 
         private
+
+        # @param protected [Object] Flag of SheetProtection, which is true for what the protection forbids.
+        # @return [Boolean, nil] Flag of xlsxrb, which is true for what the protection allows.
+        #: (untyped protected) -> bool?
+        def allowed_by_protection(protected)
+          protected.nil? ? nil : !ValueConversion.flag(protected)
+        end
 
         # @return [Symbol, String]
         #: () -> (Symbol | String)

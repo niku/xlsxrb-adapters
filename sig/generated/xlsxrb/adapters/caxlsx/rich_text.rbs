@@ -123,6 +123,10 @@ module Xlsxrb
         # : () -> Hash[Symbol, untyped]
         def to_font_hash: () -> Hash[Symbol, untyped]
 
+        # @return [Symbol, Boolean]
+        # : () -> untyped
+        def underline_for_xlsxrb: () -> untyped
+
         # Converts to native Xlsxrb::Elements::RichTextRun.
         #
         # @return [Xlsxrb::Elements::RichTextRun]

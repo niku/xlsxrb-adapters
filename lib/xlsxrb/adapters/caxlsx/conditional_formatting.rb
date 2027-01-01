@@ -63,7 +63,7 @@ module Xlsxrb
         # @return [Hash]
         #: () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash
-          { type: type, value: val, greater_than_or_equal: gte }.compact
+          { type: type == :num ? :number : type, value: val, greater_than_or_equal: ValueConversion.flag(gte) }.compact
         end
       end
 
@@ -280,7 +280,7 @@ module Xlsxrb
           {
             min_length: min_length,
             max_length: max_length,
-            show_value: show_value,
+            show_value: ValueConversion.flag(show_value),
             thresholds: value_objects.map(&:to_xlsxrb_hash),
             color: color.rgb || "FF5A8DD4"
           }
@@ -391,10 +391,10 @@ module Xlsxrb
         #: () -> Hash[Symbol, untyped]
         def to_xlsxrb_hash
           {
-            icon_style: iconSet,
-            percent: percent,
-            reverse: reverse,
-            show_value: showValue,
+            icon_style: ValueConversion.symbol(iconSet),
+            percent: ValueConversion.flag(percent),
+            reverse: ValueConversion.flag(reverse),
+            show_value: ValueConversion.flag(showValue),
             thresholds: interpolationPoints.map { |point| { type: :percent, value: point } }
           }
         end
@@ -642,20 +642,20 @@ module Xlsxrb
         def to_xlsxrb_hash(sqref)
           {
             sqref: sqref,
-            type: type,
-            operator: operator,
+            type: ValueConversion.symbol(type),
+            operator: ValueConversion.symbol(operator),
             formulas: formula ? Array(formula) : nil,
             differential_format_id: dxfId,
             priority: priority,
-            stop_if_true: stopIfTrue,
-            above_average: aboveAverage,
-            percent: percent,
-            bottom: bottom,
+            stop_if_true: ValueConversion.flag(stopIfTrue),
+            above_average: ValueConversion.flag(aboveAverage),
+            percent: ValueConversion.flag(percent),
+            bottom: ValueConversion.flag(bottom),
             text: text,
-            time_period: timePeriod,
+            time_period: ValueConversion.symbol(timePeriod),
             rank: rank,
             standard_deviation: stdDev,
-            equal_average: equalAverage,
+            equal_average: ValueConversion.flag(equalAverage),
             color_scale: @color_scale&.to_xlsxrb_hash,
             data_bar: @data_bar&.to_xlsxrb_hash,
             icon_set: @icon_set&.to_xlsxrb_hash

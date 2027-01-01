@@ -420,7 +420,7 @@ module Xlsxrb
           wb_props[:code_name] = @vba_codename if @vba_codename
           wb_view = {}
           wb_view[:active_sheet_index] = active_idx if active_idx
-          wb_view[:tab_ratio] = @tab_ratio if @tab_ratio
+          wb_view[:tab_ratio] = @tab_ratio.to_i if @tab_ratio
           wb_view[:first_sheet_index] = @firstsheet if @firstsheet
 
           Xlsxrb::Elements::Workbook.new(

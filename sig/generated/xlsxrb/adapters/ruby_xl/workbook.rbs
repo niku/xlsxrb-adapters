@@ -155,6 +155,11 @@ module Xlsxrb
         # : (Xlsxrb::Elements::Workbook xlsxrb_workbook) -> Workbook
         def self.from_xlsxrb: (Xlsxrb::Elements::Workbook xlsxrb_workbook) -> Workbook
 
+        # Gives the dates of a workbook that does not hold their style the number format that xlsxrb gives them. xlsxrb
+        # holds a date as its serial number, which RubyXL shows as a date only with such a format.
+        # : (Hash[Cell, String] formats) -> void
+        def self.give_date_formats: (Hash[Cell, String] formats) -> void
+
         # @param worksheets [Array<Worksheet>]
         # @param shared_strings [Array<String>]
         # @param styles [Hash]

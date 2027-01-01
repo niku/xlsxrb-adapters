@@ -453,4 +453,17 @@ class XlsxrbAdaptersXsvTest < Test::Unit::TestCase
     assert_equal ["Row 3"], rows[2]
     assert_equal [nil], rows[3]
   end
+
+  def test_date_with_a_part_of_a_day_is_passed_on
+    with_tempfile do |path|
+      Xlsxrb.write(path) do |w|
+        w.style(:day, number_format: "yyyy-mm-dd")
+        w.sheet("S") { |s| s.row([46_024.25], cell_styles: [:day]) }
+      end
+      wb = Xlsxrb::Adapters::Xsv.open(path)
+      cell = wb.to_xlsxrb.sheets.first.rows.first.cells.first
+      assert_equal Date.new(2026, 1, 2), cell.typed_value
+      wb.close
+    end
+  end
 end

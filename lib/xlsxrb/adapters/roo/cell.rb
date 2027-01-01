@@ -246,7 +246,7 @@ module Xlsxrb
                   "#{sym}#{sub_res}"
                 end
               else
-                proc { |num| Xlsxrb::NumberFormatter.format(num, format) }
+                proc { |num| Xlsxrb.format_value(num, format) }
               end
             end
 
@@ -399,7 +399,7 @@ module Xlsxrb
               return @value.to_s unless @value.is_a?(::Date) || @value.respond_to?(:strftime)
 
               if @format && !@format.empty?
-                formatted = Xlsxrb::NumberFormatter.format(@value, @format)
+                formatted = Xlsxrb.format_value(@value, @format)
                 return formatted unless formatted.empty?
               end
 

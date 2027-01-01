@@ -211,10 +211,10 @@ module Xlsxrb
         #: () -> Hash[Symbol, untyped]
         def to_font_hash
           font = {}
-          font[:bold] = @b unless @b.nil?
-          font[:italic] = @i unless @i.nil?
-          font[:strike] = @strike unless @strike.nil?
-          font[:underline] = @u unless @u.nil?
+          font[:bold] = ValueConversion.flag(@b) unless @b.nil?
+          font[:italic] = ValueConversion.flag(@i) unless @i.nil?
+          font[:strike] = ValueConversion.flag(@strike) unless @strike.nil?
+          font[:underline] = underline_for_xlsxrb unless @u.nil?
           font[:vertical_align] = @vertAlign unless @vertAlign.nil?
           font[:size] = @sz unless @sz.nil?
           font[:color] = @color&.rgb unless @color.nil?
@@ -223,6 +223,13 @@ module Xlsxrb
           font[:scheme] = @scheme unless @scheme.nil?
           font.compact
         end
+
+        # @return [Symbol, Boolean]
+        #: () -> untyped
+        def underline_for_xlsxrb
+          [true, false].include?(@u) ? @u : ValueConversion.symbol(@u)
+        end
+        private :underline_for_xlsxrb
 
         # Converts to native Xlsxrb::Elements::RichTextRun.
         #

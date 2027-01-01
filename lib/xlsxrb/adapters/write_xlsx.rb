@@ -3,6 +3,7 @@
 # rbs_inline: enabled
 
 require "xlsxrb"
+require_relative "value_conversion"
 require_relative "write_xlsx/constants"
 require_relative "write_xlsx/colors"
 require_relative "write_xlsx/utility"

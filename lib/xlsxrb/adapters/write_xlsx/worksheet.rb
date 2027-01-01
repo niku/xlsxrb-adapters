@@ -29,11 +29,16 @@ module Xlsxrb
 
         # Conditional format keys that xlsxrb accepts; other write_xlsx options are translated, not passed through.
         XLSXRB_CONDITIONAL_FORMAT_KEYS = %i[
-          sqref columns rows except_rows type operator formulas priority dxf differential_format_id
+          sqref columns rows except_rows type operator formulas priority differential_format differential_format_id
           font fill fill_color font_color bold italic underline font_name font_size stop_if_true
           above_average equal_average standard_deviation rank percent bottom text time_period
           color_scale data_bar icon_set pivot
         ].freeze #: Array[Symbol]
+
+        # Maps the functions of a total row whose names differ to xlsxrb Symbols.
+        TOTAL_FUNCTIONS = {
+          "countnums" => :count_numbers, "stddev" => :standard_deviation, "var" => :variance
+        }.freeze #: Hash[String, Symbol]
 
         # Maps write_xlsx icon set names to canonical xlsxrb Symbols.
         ICON_STYLE_MAP = {
@@ -886,7 +891,7 @@ module Xlsxrb
         end
 
         def set_paper(paper_size)
-          @page_setup[:paper_size] = paper_size
+          @page_setup[:paper_size] = ValueConversion.number(paper_size)
         end
 
         def set_margins(left, right = nil, top = nil, bottom = nil)
@@ -975,7 +980,7 @@ module Xlsxrb
         end
 
         def print_scale=(scale = 100)
-          @page_setup[:scale] = scale
+          @page_setup[:scale] = ValueConversion.number(scale)
         end
 
         def set_print_scale(scale = 100)
@@ -995,7 +1000,7 @@ module Xlsxrb
         end
 
         def print_across(_val = true)
-          @page_setup[:page_order] = :overThenDown
+          @page_setup[:page_order] = :over_then_down
         end
 
         def print_row_col_headers(val = true)
@@ -1157,9 +1162,9 @@ module Xlsxrb
             )
           end
 
-          merged_cells_data = @merge.map { |m| "#{xl_rowcol_to_cell(m[0], m[1])}:#{xl_rowcol_to_cell(m[2], m[3])}" } unless @merge.empty?
+          merged_cells_data = ValueConversion.merged_ranges(@merge.map { |m| "#{xl_rowcol_to_cell(m[0], m[1])}:#{xl_rowcol_to_cell(m[2], m[3])}" }) unless @merge.empty?
           auto_filter_data = @autofilter_ref
-          page_margins_data = @page_margins.compact unless @page_margins.empty?
+          page_margins_data = @page_margins.compact.transform_values { |margin| ValueConversion.number(margin) } unless @page_margins.empty?
           page_setup_data = @page_setup.compact.except(:fit_to_page) unless @page_setup.empty?
           header_footer_data = @header_footer.compact unless @header_footer.empty?
           print_options_data = @print_options.compact unless @print_options.empty?
@@ -1205,9 +1210,8 @@ module Xlsxrb
               first: [true, 1].include?(param[:first_point] || param[:first]) || nil,
               last: [true, 1].include?(param[:last_point] || param[:last]) || nil,
               markers: [true, 1].include?(param[:markers]) || nil,
-              manual_min: param[:min],
-              manual_max: param[:max],
-              line_weight: param[:weight] || param[:line_weight],
+              **sparkline_axis_for_xlsxrb(param),
+              line_weight: ValueConversion.number(param[:weight] || param[:line_weight]),
               color_series: Colors.to_hex(param[:series_color]),
               color_negative: Colors.to_hex(param[:negative_color]),
               color_markers: Colors.to_hex(param[:markers_color]),
@@ -1238,12 +1242,7 @@ module Xlsxrb
                 top_left_cell: @top_left_cell
               }.compact
             else
-              freeze_pane_data = {
-                state: :frozen,
-                column: c,
-                row: r,
-                top_left_cell: @top_left_cell
-              }.compact
+              freeze_pane_data = ValueConversion.freeze_pane({ state: :frozen, column: c, row: r, top_left_cell: @top_left_cell }.compact)
             end
           end
 
@@ -1587,6 +1586,20 @@ module Xlsxrb
           }.compact
         end
 
+        # @param param [Hash] Options of add_sparkline, where :min and :max are a number or "group".
+        # @return [Hash]
+        #: (Hash[Symbol, untyped] param) -> Hash[Symbol, untyped]
+        def sparkline_axis_for_xlsxrb(param)
+          %i[min max].each_with_object({}) do |bound, axis|
+            value = param[bound]
+            if value.to_s == "group"
+              axis[:"#{bound}_axis_type"] = :group
+            else
+              axis[:"manual_#{bound}"] = ValueConversion.number(value)
+            end
+          end
+        end
+
         # @param table [Hash]
         # @param header_row [Boolean]
         # @return [Array<Hash>]
@@ -1599,11 +1612,10 @@ module Xlsxrb
             option ||= {}
             header_cell = @rows.dig(first[0], col)&.value if header_row
             total_function = option[:total_function].to_s.delete("_ ").downcase
-            total_function = { "" => nil, "countnums" => "countNums", "stddev" => "stdDev" }.fetch(total_function, total_function)
             {
               name: (header_cell || option[:header] || "Column#{idx + 1}").to_s,
               totals_row_label: option[:total_string],
-              totals_row_function: total_function,
+              totals_row_function: total_function.empty? ? nil : TOTAL_FUNCTIONS.fetch(total_function, total_function.to_sym),
               calculated_column_formula: option[:formula]&.to_s&.delete_prefix("=")
             }.compact
           end
@@ -1704,7 +1716,7 @@ module Xlsxrb
           }
           if opts[:validate]
             val_type = opts[:validate].to_s.downcase
-            dv[:type] = type_map[val_type] || normalize_ooxml_enum(opts[:validate])
+            dv[:type] = type_map[val_type] || ValueConversion.symbol(opts[:validate])
           end
 
           op_map = {
@@ -1726,7 +1738,7 @@ module Xlsxrb
           }
           if opts[:criteria]
             op_key = opts[:criteria].to_s.downcase
-            dv[:operator] = op_map[op_key] || normalize_ooxml_enum(opts[:criteria])
+            dv[:operator] = op_map[op_key] || ValueConversion.symbol(opts[:criteria])
           end
 
           vals = opts[:value] || opts[:source]
@@ -1740,23 +1752,14 @@ module Xlsxrb
           dv[:formula2] = opts[:maximum].to_s if opts[:maximum] && !dv[:formula2]
           dv[:allow_blank] = [1, true].include?(opts[:ignore_blank]) unless opts[:ignore_blank].nil?
           dv[:hide_drop_down] = true if [0, false].include?(opts[:dropdown]) || opts[:show_drop_down] || opts[:show_dropdown] || opts[:hide_drop_down]
-          dv[:ime_mode] = normalize_ooxml_enum(opts[:ime_mode] || opts[:imeMode]) if opts[:ime_mode] || opts[:imeMode]
+          dv[:ime_mode] = ValueConversion.symbol(opts[:ime_mode] || opts[:imeMode]) if opts[:ime_mode] || opts[:imeMode]
           dv[:prompt_title] = opts[:input_title].to_s if opts[:input_title] && !dv[:prompt_title]
           dv[:prompt] = opts[:input_message].to_s if opts[:input_message] && !dv[:prompt]
           dv[:error_title] = opts[:error_title].to_s if opts[:error_title] && !dv[:error_title]
           dv[:error] = opts[:error_message].to_s if opts[:error_message] && !dv[:error]
-          dv[:error_style] = normalize_ooxml_enum(opts[:error_type]) if opts[:error_type] && !dv[:error_style]
+          dv[:error_style] = ValueConversion.symbol(opts[:error_type]) if opts[:error_type] && !dv[:error_style]
 
           dv
-        end
-
-        # @param val [Object]
-        # @return [Symbol, nil]
-        #: (untyped val) -> Symbol?
-        def normalize_ooxml_enum(val)
-          return nil if val.nil?
-
-          val.to_s.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase.to_sym
         end
 
         # @param val [Object]
@@ -1774,6 +1777,7 @@ module Xlsxrb
         #: (Hash[Symbol, untyped] opts) -> Hash[Symbol, untyped]
         def normalize_write_xlsx_conditional_formatting(opts)
           cf = opts.dup
+          cf[:differential_format] = opts[:dxf] if opts[:dxf]
 
           type_str = opts[:type]&.to_s
           if opts[:type]
@@ -1781,7 +1785,7 @@ module Xlsxrb
             when "cell" then cf[:type] = :cell_is
             when "time_period"
               cf[:type] = :time_period
-              cf[:time_period] = normalize_ooxml_enum(opts[:criteria]) if opts[:criteria]
+              cf[:time_period] = ValueConversion.symbol(opts[:criteria]) if opts[:criteria]
             when "duplicate" then cf[:type] = :duplicate_values
             when "unique" then cf[:type] = :unique_values
             when "top", "bottom"
@@ -1819,7 +1823,7 @@ module Xlsxrb
               cf[:type] = :data_bar
               cf[:data_bar] ||= { color: Colors.to_hex(opts[:bar_color] || opts[:color]) || "638EC6" }
             else
-              cf[:type] = normalize_ooxml_enum(opts[:type])
+              cf[:type] = ValueConversion.symbol(opts[:type])
             end
           end
 
@@ -1842,7 +1846,7 @@ module Xlsxrb
           }
           if opts[:criteria] && !%w[time_period top bottom average].include?(type_str)
             op_key = opts[:criteria].to_s.downcase
-            cf[:operator] = op_map[op_key] || normalize_ooxml_enum(opts[:criteria])
+            cf[:operator] = op_map[op_key] || ValueConversion.symbol(opts[:criteria])
           end
 
           first_formula = opts[:formula] || opts[:value] || opts[:minimum]

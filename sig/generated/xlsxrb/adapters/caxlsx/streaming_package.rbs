@@ -47,6 +47,8 @@ module Xlsxrb
         # Maps Caxlsx conditional formatting options to the names that xlsxrb takes.
         CONDITIONAL_FORMAT_KEYS: untyped
 
+        CONDITIONAL_FORMAT_FLAGS: untyped
+
         # @return [StreamingWorkbook]
         attr_reader workbook: untyped
 
@@ -109,12 +111,6 @@ module Xlsxrb
         # @param data_validation [Hash{Symbol => untyped}]
         # @return [void]
         def add_data_validation: (untyped cells, untyped data_validation) -> untyped
-
-        private
-
-        def normalize_ooxml_enum: (untyped val) -> untyped
-
-        public
 
         # Configures sheet view and freeze panes.
         #

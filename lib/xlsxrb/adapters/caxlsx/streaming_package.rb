@@ -63,7 +63,8 @@ module Xlsxrb
           formula: :formulas, dxfId: :differential_format_id, stopIfTrue: :stop_if_true, aboveAverage: :above_average,
           equalAverage: :equal_average, stdDev: :standard_deviation, timePeriod: :time_period
         }.freeze
-        private_constant :CONDITIONAL_FORMAT_KEYS
+        CONDITIONAL_FORMAT_FLAGS = %i[stop_if_true above_average equal_average percent bottom].freeze
+        private_constant :CONDITIONAL_FORMAT_KEYS, :CONDITIONAL_FORMAT_FLAGS
 
         # @return [StreamingWorkbook]
         attr_reader :workbook
@@ -105,9 +106,9 @@ module Xlsxrb
             values,
             cell_styles: style,
             height: options[:height],
-            hidden: options[:hidden] || false,
+            hidden: ValueConversion.flag(options[:hidden]) || false,
             custom_height: options[:custom_height] || !options[:height].nil?,
-            collapsed: options[:collapsed] || false,
+            collapsed: ValueConversion.flag(options[:collapsed]) || false,
             outline_level: options[:outline_level]
           )
           @row_count += 1
@@ -134,7 +135,7 @@ module Xlsxrb
                 else
                   range.to_s
                 end
-          @stream_writer.merge(ref)
+          @stream_writer.merge(ref) unless ValueConversion.single_cell?(ref)
         end
 
         # Sets column widths for successive columns.
@@ -177,7 +178,8 @@ module Xlsxrb
           rule_list = rules.is_a?(Array) ? rules : [rules]
           rule_list.each do |rule|
             opts = rule.is_a?(Hash) ? rule.transform_keys(CONDITIONAL_FORMAT_KEYS) : {}
-            %i[type operator time_period].each { |key| opts[key] = normalize_ooxml_enum(opts[key]) if opts.key?(key) }
+            %i[type operator time_period].each { |key| opts[key] = ValueConversion.symbol(opts[key]) if opts.key?(key) }
+            CONDITIONAL_FORMAT_FLAGS.each { |key| opts[key] = ValueConversion.flag(opts[key]) if opts.key?(key) }
             %i[color_scale data_bar icon_set].each { |key| opts[key] = opts[key].to_xlsxrb_hash if opts[key].respond_to?(:to_xlsxrb_hash) }
             # A rule that draws a scale, a bar, or icons has neither formulas nor an operator.
             opts = opts.except(:formulas, :operator) if %i[color_scale data_bar icon_set].include?(opts[:type])
@@ -202,20 +204,13 @@ module Xlsxrb
           opts[:prompt_title] = opts.delete(:promptTitle) if opts.key?(:promptTitle)
           opts[:ime_mode] = opts.delete(:imeMode) if opts.key?(:imeMode)
           %i[type operator error_style ime_mode].each do |k|
-            opts[k] = normalize_ooxml_enum(opts[k]) if opts.key?(k)
+            opts[k] = ValueConversion.symbol(opts[k]) if opts.key?(k)
+          end
+          %i[allow_blank show_input_message show_error_message hide_drop_down].each do |k|
+            opts[k] = ValueConversion.flag(opts[k]) if opts.key?(k)
           end
           @stream_writer.data_validation(cells, **opts)
         end
-
-        private
-
-        def normalize_ooxml_enum(val)
-          return nil if val.nil?
-
-          val.to_s.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase.to_sym
-        end
-
-        public
 
         # Configures sheet view and freeze panes.
         #
@@ -230,7 +225,8 @@ module Xlsxrb
             def pane
               pane_obj = Struct.new(:top_left_cell, :state, :x_split, :y_split, :active_pane).new
               yield pane_obj if block_given?
-              @writer.freeze_pane(row: pane_obj.y_split, column: pane_obj.x_split) if pane_obj.y_split || pane_obj.x_split
+              position = ValueConversion.freeze_pane({ row: pane_obj.y_split, column: pane_obj.x_split })
+              @writer.freeze_pane(**position) if position
               pane_obj
             end
           end.new(@stream_writer)
@@ -265,7 +261,7 @@ module Xlsxrb
         def date1904=(v)
           Caxlsx.validate_boolean(v)
           @date1904 = v
-          @stream_writer.workbook_properties = { date1904: v }
+          @stream_writer.workbook_properties = { date1904: ValueConversion.flag(v) }
         end
 
         # Adds a new streaming worksheet to the workbook.

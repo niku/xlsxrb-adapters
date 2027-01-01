@@ -1501,13 +1501,7 @@ module Xlsxrb
 
           dv_data = if @data_validations
                       @data_validations.map do |v|
-                        if v.respond_to?(:to_xlsxrb)
-                          v.to_xlsxrb
-                        elsif v.respond_to?(:to_h)
-                          v.to_h
-                        else
-                          v
-                        end
+                        v.respond_to?(:to_xlsxrb) ? v.to_xlsxrb : DataValidation.new(v).to_xlsxrb
                       end
                     else
                       base&.data_validations || []
@@ -1515,13 +1509,7 @@ module Xlsxrb
 
           cf_data = if @conditional_formatting
                       @conditional_formatting.map do |cf|
-                        if cf.respond_to?(:to_xlsxrb)
-                          cf.to_xlsxrb
-                        elsif cf.respond_to?(:to_h)
-                          cf.to_h
-                        else
-                          cf
-                        end
+                        cf.respond_to?(:to_xlsxrb) ? cf.to_xlsxrb : ConditionalFormatting.new(cf).to_xlsxrb
                       end
                     else
                       base&.conditional_formats || []
@@ -1534,13 +1522,13 @@ module Xlsxrb
           if @sheet_pr
             sheet_props[:code_name] = @sheet_pr.code_name if @sheet_pr.code_name
             sheet_props[:tab_color] = @sheet_pr.tab_color if @sheet_pr.tab_color
-            sheet_props[:fit_to_page] = @sheet_pr.page_set_up_pr.fit_to_page if @sheet_pr.page_set_up_pr && !@sheet_pr.page_set_up_pr.fit_to_page.nil?
+            sheet_props[:fit_to_page] = ValueConversion.flag(@sheet_pr.page_set_up_pr.fit_to_page) if @sheet_pr.page_set_up_pr && !@sheet_pr.page_set_up_pr.fit_to_page.nil?
           end
 
           ie_data = if @ignored_errors && !@ignored_errors.empty?
                       @ignored_errors.map do |ie|
                         if ie.respond_to?(:to_h)
-                          ie.to_h.transform_keys(eval_error: :evaluation_error)
+                          ie.to_h.transform_keys(eval_error: :evaluation_error).transform_values { |value| ValueConversion.flag(value) }
                         elsif ie.respond_to?(:sqref)
                           h = { sqref: ie.sqref.to_s }
                           %i[eval_error two_digit_text_year number_stored_as_text formula formula_range unlocked_formula empty_cell_reference list_data_validation calculated_column].each do |field|
@@ -1566,7 +1554,7 @@ module Xlsxrb
             unmapped_data: merged_unmapped,
             date1904: date1904?,
             dimension: dimension,
-            merged_cells: merged_cells_data,
+            merged_cells: ValueConversion.merged_ranges(merged_cells_data),
             comments: base&.comments,
             threaded_comments: base&.threaded_comments || [],
             hyperlinks: base&.hyperlinks,
@@ -1582,7 +1570,7 @@ module Xlsxrb
             auto_filter: base&.auto_filter,
             print_area: base&.print_area,
             print_titles: base&.print_titles,
-            freeze_pane: base&.freeze_pane,
+            freeze_pane: ValueConversion.freeze_pane(base&.freeze_pane),
             split_pane: base&.split_pane,
             selections: base&.selections,
             sheet_view: sheet_view_data,

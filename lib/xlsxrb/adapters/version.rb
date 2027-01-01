@@ -4,6 +4,6 @@
 
 module Xlsxrb
   module Adapters
-    VERSION = "0.4.0" #: String
+    VERSION = "0.5.0" #: String
   end
 end

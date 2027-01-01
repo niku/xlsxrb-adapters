@@ -1027,4 +1027,54 @@ class XlsxrbAdaptersWriteXLSXTest < Test::Unit::TestCase
     assert_equal false, chart.to_chart_options[:legend]
     assert_nothing_raised { Xlsxrb::Elements::Chart.new(**chart.to_chart_options) }
   end
+
+  def test_sparkline_axis_of_a_group_matches_write_xlsx
+    with_tempfile do |path|
+      groups = [::WriteXLSX, Xlsxrb::Adapters::WriteXLSX].map do |klass|
+        wb = klass.new(path)
+        ws = wb.add_worksheet("S")
+        ws.write_row("A1", [1, 2, 3])
+        ws.add_sparkline(location: "D1", range: "S!A1:C1", min: "group", max: 5, weight: 1.5)
+        wb.close
+        Zip::File.open(path) { |zip| zip.read("xl/worksheets/sheet1.xml")[/<x14:sparklineGroup [^>]*>/] }.scan(/ (m\w+|lineWeight)="([^"]+)"/).sort.to_h
+      end
+      assert_equal "group", groups[0]["minAxisType"]
+      assert_equal groups[0].except("maxAxisType"), groups[1].except("maxAxisType")
+    end
+  end
+
+  def test_total_functions_of_a_table_match_write_xlsx
+    with_tempfile do |path|
+      functions = %w[average count_nums std_dev var sum]
+      written = [::WriteXLSX, Xlsxrb::Adapters::WriteXLSX].map do |klass|
+        wb = klass.new(path)
+        ws = wb.add_worksheet("S")
+        ws.add_table("A1:E4", total_row: 1, columns: functions.map { |function| { header: function, total_function: function } })
+        wb.close
+        Zip::File.open(path) { |zip| zip.read("xl/tables/table1.xml") }.scan(/totalsRowFunction="([^"]+)"/).flatten
+      end
+      assert_equal %w[average countNums stdDev var sum], written[0]
+      assert_equal written[0], written[1]
+    end
+  end
+
+  def test_settings_take_the_values_of_write_xlsx
+    with_tempfile do |path|
+      wb = Xlsxrb::Adapters::WriteXLSX.new(path)
+      wb.set_tab_ratio(75.5)
+      ws = wb.add_worksheet("S")
+      ws.print_across
+      ws.set_margins("1.5")
+      ws.freeze_panes(0, 0)
+      ws.conditional_formatting("A1:A5", type: "cell", criteria: ">", value: 1, dxf: { border: { top: { style: :thin } } })
+      assert_equal 75, wb.to_xlsxrb.workbook_view.tab_ratio
+      wb.close
+
+      sheet = Xlsxrb.load(path).sheet(0)
+      assert_equal :over_then_down, sheet.page_setup.to_h[:page_order]
+      assert_equal 1.5, sheet.page_margins.to_h[:left]
+      assert_nil sheet.freeze_pane
+      assert_not_nil sheet.conditional_formats.first.to_h[:differential_format_id]
+    end
+  end
 end

@@ -490,4 +490,21 @@ class XlsxrbAdaptersRooTest < Test::Unit::TestCase
       doc.close
     end
   end
+
+  def test_formatted_values_match_roo
+    with_tempfile do |path|
+      wb = ::WriteXLSX.new(path)
+      ws = wb.add_worksheet("S")
+      [["0.00%", 0.1234], ["0%", 0.5], ["yyyy/mm/dd", 46_024], ["#,##0.00", 1234.5]].each_with_index do |(format, value), row|
+        ws.write_number(row, 0, value, wb.add_format(num_format: format))
+      end
+      wb.close
+
+      official, adapter = [::Roo::Excelx, Xlsxrb::Adapters::Roo::Excelx].map do |klass|
+        doc = klass.new(path)
+        (1..4).map { |row| doc.formatted_value(row, 1) }.tap { doc.close }
+      end
+      assert_equal official, adapter
+    end
+  end
 end

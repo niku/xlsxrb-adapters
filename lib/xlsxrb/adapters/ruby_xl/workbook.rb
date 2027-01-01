@@ -135,6 +135,8 @@ module Xlsxrb
         #: (Xlsxrb::Elements::Workbook xlsxrb_workbook) -> Workbook
         def self.from_xlsxrb(xlsxrb_workbook)
           wb = xlsxrb_workbook
+          known_styles = wb.styles ? wb.styles.cell_formats.size : 0
+          unstyled_dates = {}.compare_by_identity #: Hash[Cell, String]
 
           adapter_sheets = wb.sheets.map do |sheet|
             ws = Worksheet.new(
@@ -240,6 +242,7 @@ module Xlsxrb
                   datatype: datatype
                 )
                 adapter_row[cell.column_index] = adapter_cell
+                unstyled_dates[adapter_cell] = cell.number_format if cell.number_format && (cell.style_index || known_styles) >= known_styles && cell.value.is_a?(Numeric) && cell.date_format?
               end
             end
 
@@ -252,6 +255,7 @@ module Xlsxrb
           instance.shared_strings.each { |s| instance.shared_strings_container.add(s) }
           instance.styles = wb.styles || {}
           instance.stylesheet = Stylesheet.from_xlsxrb(wb.styles || {})
+          give_date_formats(unstyled_dates)
           instance.unmapped_data = wb.unmapped_data || {}
 
           # Load metadata / core properties if present
@@ -298,6 +302,18 @@ module Xlsxrb
 
           instance
         end
+
+        # Gives the dates of a workbook that does not hold their style the number format that xlsxrb gives them. xlsxrb
+        # holds a date as its serial number, which RubyXL shows as a date only with such a format.
+        #: (Hash[Cell, String] formats) -> void
+        def self.give_date_formats(formats)
+          style_indexes = {} #: Hash[String, Integer]
+          formats.each do |cell, format|
+            cell.style_index = nil
+            cell.style_index = style_indexes[format] ||= cell.set_number_format(format)
+          end
+        end
+        private_class_method :give_date_formats
 
         # @param worksheets [Array<Worksheet>]
         # @param shared_strings [Array<String>]
@@ -755,7 +771,7 @@ module Xlsxrb
           if (view = @book_views&.first)
             view_props[:active_sheet_index] = view.active_tab unless view.active_tab.nil?
             view_props[:first_sheet_index] = view.first_sheet unless view.first_sheet.nil?
-            view_props[:show_sheet_tabs] = view.show_sheet_tabs unless view.show_sheet_tabs.nil?
+            view_props[:show_sheet_tabs] = ValueConversion.flag(view.show_sheet_tabs) unless view.show_sheet_tabs.nil?
             view_props[:tab_ratio] = view.tab_ratio unless view.tab_ratio.nil?
           end
           view_props

@@ -559,7 +559,7 @@ module Xlsxrb
                       name: dn.name,
                       value: dn.formula,
                       local_sheet_id: dn.local_sheet_id,
-                      hidden: dn.hidden
+                      hidden: ValueConversion.flag(dn.hidden)
                     }.compact
                   end
                 end
@@ -569,7 +569,7 @@ module Xlsxrb
           if (view = @views&.first)
             wb_view[:active_sheet_index] = view.active_tab unless view.active_tab.nil?
             wb_view[:first_sheet_index] = view.first_sheet unless view.first_sheet.nil?
-            wb_view[:show_sheet_tabs] = view.show_sheet_tabs unless view.show_sheet_tabs.nil?
+            wb_view[:show_sheet_tabs] = ValueConversion.flag(view.show_sheet_tabs) unless view.show_sheet_tabs.nil?
             wb_view[:tab_ratio] = view.tab_ratio unless view.tab_ratio.nil?
           end
 

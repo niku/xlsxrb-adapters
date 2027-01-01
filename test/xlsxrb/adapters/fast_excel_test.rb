@@ -660,4 +660,19 @@ class XlsxrbAdaptersFastExcelTest < Test::Unit::TestCase
       assert_equal panes[0], panes[1]
     end
   end
+
+  def test_merge_of_one_cell_and_pane_without_rows_or_columns_are_left_out
+    with_tempfile do |path|
+      wb = Xlsxrb::Adapters::FastExcel.open(path)
+      ws = wb.add_worksheet("S")
+      ws.merge_range(0, 0, 0, 0, "one", nil)
+      ws.merge_range(1, 0, 1, 2, "three", nil)
+      ws.freeze_panes(0, 0)
+      wb.close
+
+      sheet = Xlsxrb.load(path).sheet(0)
+      assert_equal %w[A2:C2], sheet.merged_cells.map(&:to_s)
+      assert_nil sheet.freeze_pane
+    end
+  end
 end
