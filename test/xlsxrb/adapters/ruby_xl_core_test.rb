@@ -174,6 +174,24 @@ class XlsxrbAdaptersRubyXLCoreTest < Test::Unit::TestCase
     assert_equal date.day, recovered_date.day
   end
 
+  def test_cell_date_time_round_trip_within_a_microsecond
+    ws = Xlsxrb::Adapters::RubyXL::Workbook.new[0]
+
+    # The serial numbers of these times lie far from the nearest Float of a plain Rational#to_f.
+    [
+      Time.utc(2027, 1, 26, 5, 28, Rational(21_738_567_189, 10**9)),
+      Time.utc(2027, 6, 12, 14, 21, Rational(29_832_794_800, 10**9)),
+      Time.utc(2027, 9, 12, 7, 11, Rational(42_035_645_200, 10**9))
+    ].each do |time|
+      [time, time.to_datetime].each do |value|
+        cell = ws.add_cell(0, 0, value)
+        cell.set_number_format("yyyy-mm-dd hh:mm:ss")
+        difference = (cell.value - time.to_datetime) * 86_400
+        assert_operator difference.abs, :<=, Rational(1, 10**6), "#{value.class} #{time}"
+      end
+    end
+  end
+
   def test_cell_rich_text_and_datatypes
     wb = Xlsxrb::Adapters::RubyXL::Workbook.new
     ws = wb[0]

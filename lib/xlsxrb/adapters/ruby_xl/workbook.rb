@@ -618,13 +618,25 @@ module Xlsxrb
         def date_to_num(date)
           case date
           when DateTime, Date
-            (date.ajd - base_date.ajd).to_f
+            serial_to_f(date.ajd - base_date.ajd)
           when Time
-            ((date.to_r - base_date.to_time.to_r) / 86_400).to_f
+            serial_to_f((date.to_r - base_date.to_time.to_r) / 86_400)
           else
             date.to_f
           end
         end
+
+        # Converts an exact serial number into a Float. Rational#to_f rounds the numerator and
+        # the denominator first when they are long, so convert the days and the time apart.
+        #
+        # @param serial [Rational]
+        # @return [Float]
+        #: (Rational serial) -> Float
+        def serial_to_f(serial)
+          days, time = serial.divmod(1)
+          days + time.to_f
+        end
+        private :serial_to_f
 
         # Converts Excel numeric serial date into DateTime.
         #

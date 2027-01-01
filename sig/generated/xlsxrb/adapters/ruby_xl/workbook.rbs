@@ -299,6 +299,14 @@ module Xlsxrb
         # : (Date | DateTime | Time date) -> Float
         def date_to_num: (Date | DateTime | Time date) -> Float
 
+        # Converts an exact serial number into a Float. Rational#to_f rounds the numerator and
+        # the denominator first when they are long, so convert the days and the time apart.
+        #
+        # @param serial [Rational]
+        # @return [Float]
+        # : (Rational serial) -> Float
+        def serial_to_f: (Rational serial) -> Float
+
         # Converts Excel numeric serial date into DateTime.
         #
         # @param num [Numeric, nil]
