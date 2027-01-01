@@ -16,6 +16,7 @@ Until 1.0.0, the major and minor version numbers track `xlsxrb`; patch versions 
   - Use `Xlsxrb.format_value` in `Roo` and `differential_format` for the `:dxf` option of `WriteXLSX`.
 - The Hashes of `RubyXL::Worksheet#sheet_views`, `#sheet_format_pr`, and `#sheet_properties`, which have the keys of `xlsxrb`, take only the values that `xlsxrb` takes, such as `true` in place of `1`.
 - `Caxlsx`, `WriteXLSX`, and `RubyXL` raise `ArgumentError` for a word that Excel does not know, such as an unknown `imeMode`, when the workbook is converted.
+- Refresh the `README.md` / `docs/BENCHMARK.md` measurements for `xlsxrb` `0.5.0`.
 
 ### Fixed
 - `Caxlsx` and `RubyXL`: a flag given as `0`, `"0"`, or `"false"` is off. It was written as on.
